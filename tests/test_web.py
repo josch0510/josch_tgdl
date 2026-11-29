@@ -418,3 +418,18 @@ async def test_login_always_lands_on_dashboard(web, with_password) -> None:
     assert 'name="next"' not in r.text
     r = await login(web)
     assert r.status_code == 303 and r.headers["location"] == "/"
+
+
+async def test_dashboard_total_speed(web, app, with_password) -> None:
+    from tgdl.downloader.worker import ActiveDownload
+    await logged_in(web)
+    await web.get("/lang/zh-TW")
+    assert "total-row" not in (await web.get("/partials/dashboard")).text   # nothing running
+    for jid, speed in ((1, 1024 * 1024), (2, 512 * 1024), (3, 0)):
+        app.pool.active[jid] = ActiveDownload(job_id=jid, worker_id=jid, chat_id=-1, chat_title="C",
+                                              message_id=jid, file_name=f"f{jid}", total=100, speed=speed)
+    html = (await web.get("/partials/dashboard")).text
+    assert html.count("1.0 MB/s") == 1 and html.count("512.0 KB/s") == 1      # individual speeds unchanged
+    total = html.split('class="total-row"', 1)[1].split("</tr>", 1)[0]
+    assert "合計（3 個下載中）" in total and "1.5 MB/s" in total
+    app.pool.active.clear()

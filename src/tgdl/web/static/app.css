@@ -117,3 +117,4 @@ a.btn { text-decoration: none; display: inline-block; }
 .edit-btn { margin-top: .4rem; }
 .type-filter { width: auto; }
 .form-actions { display: flex; gap: .5rem; align-items: center; }
+.table tfoot .total-row td { font-weight: 600; border-top: 2px solid var(--border); border-bottom: none; }

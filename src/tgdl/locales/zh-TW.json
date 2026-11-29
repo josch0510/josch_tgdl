@@ -296,5 +296,6 @@
   "cli.opt.system_unit": "產生系統服務（由 root 安裝，以 --user 帳號執行），而非使用者服務",
   "cli.opt.unit_user": "系統服務執行的帳號（預設為目前使用者）",
   "cli.serve.already_running": "此目錄的 tgdl serve 已在執行中（例如以 systemd 服務執行），請先停止它。",
-  "monitor.back": "返回對話監控"
+  "monitor.back": "返回對話監控",
+  "dash.total_speed": "合計（{n} 個下載中）"
 }

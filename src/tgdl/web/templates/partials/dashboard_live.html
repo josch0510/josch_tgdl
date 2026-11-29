@@ -29,6 +29,13 @@
       </tr>
     {% endfor %}
     </tbody>
+    <tfoot>
+      <tr class="total-row">
+        <td colspan="3">{{ t("dash.total_speed", n=d.pool.active | length) }}</td>
+        <td>{{ (d.total_speed | size) ~ "/s" if d.total_speed else "-" }}</td>
+        <td></td>
+      </tr>
+    </tfoot>
   </table>
   {% elif paused %}
   <p class="muted">{{ t("dash.workers_paused") }}</p>
