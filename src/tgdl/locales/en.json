@@ -295,5 +295,6 @@
   "cli.cmd.systemd_unit": "Print a systemd unit file for this installation",
   "cli.opt.system_unit": "System service (root installs it; runs as --user) instead of a user service",
   "cli.opt.unit_user": "Account the system service runs as (default: current user)",
-  "cli.serve.already_running": "tgdl serve is already running for this directory (e.g. as a systemd service). Stop it first."
+  "cli.serve.already_running": "tgdl serve is already running for this directory (e.g. as a systemd service). Stop it first.",
+  "monitor.back": "Back to monitors"
 }

@@ -124,9 +124,9 @@ async def delete_monitor(request: Request, chat_id: int,
 
 # ------------------------------------------------------ per-chat settings
 def _settings_ctx(request: Request, m: dict[str, Any], values: dict[str, Any],
-                  error: str | None = None) -> dict[str, Any]:
+                  error: str | None = None, back: str = "/monitors") -> dict[str, Any]:
     app = core(request)
-    return {"m": m, "v": values, "error": error, "kinds": MEDIA_KINDS,
+    return {"m": m, "v": values, "error": error, "kinds": MEDIA_KINDS, "back": back,
             "defaults": app.settings.all(), "allowed_dirs": app.cfg.allowed_base_dirs}
 
 
@@ -160,7 +160,10 @@ def _parse_mb(raw: str) -> int | None:
 async def monitor_settings(request: Request, chat_id: int,
                            _s: Session = Depends(require_session)) -> Response:
     m = await _monitor_or_404(request, chat_id)
-    return render(request, "monitor_settings.html", **_settings_ctx(request, m, _values_from_monitor(m, core(request).settings.all())))
+    back = _back(request.query_params)  # the monitors page (and list page) we came from
+    return render(request, "monitor_settings.html",
+                  **_settings_ctx(request, m, _values_from_monitor(m, core(request).settings.all()),
+                                  back=back))
 
 
 @router.post("/monitors/{chat_id}/settings")
@@ -181,9 +184,11 @@ async def monitor_settings_save(request: Request, chat_id: int,
         "direction": str(form.get("direction", "")),
     }
 
+    back = _back(form)
+
     def fail(code: str) -> Response:
         return render(request, "monitor_settings.html", status_code=400,
-                      **_settings_ctx(request, m, values, code))
+                      **_settings_ctx(request, m, values, code, back=back))
 
     download_dir: str | None = None
     if values["download_dir"]:
@@ -217,7 +222,7 @@ async def monitor_settings_save(request: Request, chat_id: int,
     await app.monitors.reload(chat_id)
     diff = {k: v for k, v in changes.items() if m.get(k) != v}
     audit_web(request, "monitor_settings", f"chat={chat_id} changes={diff}")
-    return redirect("/monitors", ok="monitor_saved")
+    return redirect(back, ok="monitor_saved")
 
 
 # --------------------------------------------------------------- backfill

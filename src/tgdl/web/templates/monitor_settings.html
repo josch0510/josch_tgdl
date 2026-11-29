@@ -2,10 +2,11 @@
 {% from "_macros.html" import csrf with context %}
 {% block title %}{{ t("monitor.settings_title", chat=chat_label(m.chat_title)) }}{% endblock %}
 {% block content %}
-<p><a href="/monitors">← {{ t("nav.monitors") }}</a></p>
+<p><a class="btn btn-small" href="{{ back }}" role="button">← {{ t("monitor.back") }}</a></p>
 <h1>{{ t("monitor.settings_title", chat=chat_label(m.chat_title)) }}</h1>
 {% if error %}<div class="banner banner-err" role="alert">{{ t(error) }}</div>{% endif %}
 <form method="post" action="/monitors/{{ m.chat_id }}/settings" class="card stack">{{ csrf() }}
+  <input type="hidden" name="back" value="{{ back }}">
   <fieldset>
     <legend>{{ t("settings.media_types") }}</legend>
     <label class="check"><input type="checkbox" name="use_default_types" value="1" data-toggles="#types-custom" {% if v.use_default_types %}checked{% endif %}> {{ t("monitor.use_default") }}
@@ -56,6 +57,9 @@
       <span class="hint">{{ t("monitor.keyword_hint") }}</span></label>
   </fieldset>
 
-  <div><button type="submit" class="btn btn-primary">{{ t("common.save") }}</button></div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">{{ t("common.save") }}</button>
+    <a class="btn" href="{{ back }}" role="button">{{ t("common.cancel") }}</a>
+  </div>
 </form>
 {% endblock %}

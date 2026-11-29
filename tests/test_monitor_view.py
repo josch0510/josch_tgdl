@@ -51,7 +51,7 @@ async def test_monitors_page_shows_effective_values(web, app, base_dir, with_pas
     html = (await web.get("/monitors")).text
     assert str(base_dir.resolve() / "chan") in html and 'class="settings-summary"' in html
     # edit is a button, not a plain link
-    assert re.search(r'<a class="btn btn-small edit-btn" href="/monitors/-1/settings" role="button">', html)
+    assert re.search(r'<a class="btn btn-small edit-btn" href="/monitors/-1/settings\?back=[^"]*" role="button">', html)
 
 
 async def test_custom_type_checkboxes_prefilled_with_defaults(web, app, with_password) -> None:  # noqa: F811
@@ -61,3 +61,22 @@ async def test_custom_type_checkboxes_prefilled_with_defaults(web, app, with_pas
     html = (await web.get("/monitors/-1/settings")).text
     checked = set(re.findall(r'name="media_types" value="(\w+)" checked', html))
     assert checked == set(app.settings.get("default_media_types"))
+
+
+async def test_settings_page_back_button_keeps_list_page(web, app, with_password) -> None:  # noqa: F811
+    await add(app, -1, "Chan")
+    token = await logged_in(web)
+    html = (await web.get("/monitors", params={"m_page": 1, "m_per": 10})).text
+    assert 'href="/monitors/-1/settings?back=/monitors%3Fm_page%3D1%26m_per%3D10"' in html
+    page = (await web.get("/monitors/-1/settings", params={"back": "/monitors?m_page=1&m_per=10"})).text
+    # back is a button (top) plus a cancel button, both returning to the list page
+    assert '<a class="btn btn-small" href="/monitors?m_page=1&amp;m_per=10" role="button">' in page
+    assert '<a class="btn" href="/monitors?m_page=1&amp;m_per=10" role="button">' in page
+    assert '<p><a href="/monitors">' not in page
+    r = await web.post("/monitors/-1/settings", data={"csrf_token": token, "use_default_types": "1",
+                                                      "use_default_prefix": "1",
+                                                      "back": "/monitors?m_page=1&m_per=10"})
+    assert r.headers["location"] == "/monitors?m_page=1&m_per=10&ok=monitor_saved"
+    # untrusted back targets fall back to the monitors page
+    page = (await web.get("/monitors/-1/settings", params={"back": "https://evil.example"})).text
+    assert 'href="https://evil.example"' not in page and 'href="/monitors" role="button"' in page
