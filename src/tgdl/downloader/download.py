@@ -18,6 +18,33 @@ ProgressCallback = Callable[[int, int], Any]
 # last 512 KiB already on disk is fetched again.
 RESUME_ALIGN = 512 * 1024
 
+# Downloaded content may be private (private chats): no access for "other".
+# The owner's group keeps read access (e.g. to add a media server to it).
+DIR_MODE = 0o750
+FILE_MODE = 0o640
+
+
+def make_dirs(path: Path) -> None:
+    """mkdir -p with DIR_MODE for every directory created (Path.mkdir would
+    use the default mode for the parents). Existing directories are left
+    untouched."""
+    missing: list[Path] = []
+    p = path
+    while not p.exists():
+        missing.append(p)
+        p = p.parent
+    for d in reversed(missing):
+        try:
+            d.mkdir(mode=DIR_MODE)
+        except FileExistsError:
+            continue
+        d.chmod(DIR_MODE)  # mkdir's mode is filtered by the umask
+
+
+def _open_private(path: Path, flags: int) -> int:
+    return os.open(path, flags, FILE_MODE)
+
+
 # .part files currently being written (cleaned up on shutdown when resume is off).
 ACTIVE_PARTS: set[Path] = set()
 
@@ -72,7 +99,7 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
     if offset is not None and resume_from is not None:
         part, final = resume_from, _final_of(resume_from)
     else:
-        target.parent.mkdir(parents=True, exist_ok=True)
+        make_dirs(target.parent)
         final = unique_path(target)
         part = final.with_name(final.name + ".part")
     ACTIVE_PARTS.add(part)
@@ -98,7 +125,8 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
                 fh.flush()
                 os.fsync(fh.fileno())
         else:
-            with open(part, "xb") as fh:  # "x": never overwrite an existing file
+            # "x": never overwrite an existing file; created with FILE_MODE
+            with open(part, "xb", opener=_open_private) as fh:
                 await client.download_media(message, file=fh, progress_callback=progress)
                 fh.flush()
                 os.fsync(fh.fileno())

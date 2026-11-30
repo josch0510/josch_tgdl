@@ -39,9 +39,24 @@ class _Defaults(logging.Filter):
         return True
 
 
+_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+# C0/C1 controls, DEL, and Unicode line/paragraph separators
+_CONTROL_RE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def escape_controls(text: str) -> str:
+    """Make attacker-controlled text (Telegram file names, chat titles,
+    request paths...) unable to start a new log line (CWE-117)."""
+    return _CONTROL_RE.sub(lambda m: _ESCAPES.get(m.group(), f"\\x{ord(m.group()):02x}"
+                                                 if ord(m.group()) < 0x100
+                                                 else f"\\u{ord(m.group()):04x}"), text)
+
+
 class RedactFilter(logging.Filter):
     """Removes registered secrets (API hash, phone, ...) and anything that
-    looks like an international phone number from log messages."""
+    looks like an international phone number from log messages, and escapes
+    control characters so a message is always exactly one log line.
+    Tracebacks (exc_text) keep their line breaks."""
 
     _secrets: set[str] = set()
     _lock = threading.Lock()
@@ -65,8 +80,13 @@ class RedactFilter(logging.Filter):
             msg = record.getMessage()
         except Exception:  # pragma: no cover - malformed log call
             msg = str(record.msg)
-        record.msg = self.redact(msg)
+        record.msg = escape_controls(self.redact(msg))
         record.args = None
+        # structured fields (chat, action, reason, user, ip ...) as well
+        for name in (*_FIELDS, *_AUDIT_FIELDS):
+            value = record.__dict__.get(name)
+            if isinstance(value, str):
+                record.__dict__[name] = escape_controls(value)
         if record.exc_info and not record.exc_text:
             record.exc_text = logging.Formatter().formatException(record.exc_info)
         if record.exc_text:

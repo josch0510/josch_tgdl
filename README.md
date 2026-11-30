@@ -198,7 +198,16 @@ stored only after the rename.
   absolute expiry; all sessions revoked when the password changes
 - CSRF token + same-origin check on every state-changing request; the login
   form has its own CSRF token
-- 5 failed logins from one IP (20 in total) within 15 min → locked for 15 min
+- 5 failed logins from one IP (20 in total from other IPs) within 15 min →
+  locked for 15 min. Logins from this machine (the SSH tunnel) only have the
+  per-IP limit, so nobody on the LAN can lock you out
+- Log lines cannot be forged: control characters in Telegram file names, chat
+  names etc. are escaped (`\n`), so every log entry is exactly one line
+- Downloaded folders are created `750` and files `640` (no access for other
+  local users; private chats can contain personal data)
+- Exposing the UI beyond localhost (`WEB_HOST=0.0.0.0`) sends the password over
+  plain HTTP: prefer the SSH tunnel, or an HTTPS reverse proxy with
+  `COOKIE_SECURE=true`
 - Strict Content-Security-Policy (no inline scripts or styles), no framing,
   `no-store` caching; htmx is served locally, no CDN
 - API hash, phone number and session data are never shown in the UI and are

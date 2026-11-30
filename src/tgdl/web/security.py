@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -97,6 +98,13 @@ def origin_ok(origin: str | None, referer: str | None, host: str | None) -> bool
     return urlsplit(source).netloc.lower() == host.lower()
 
 
+def is_loopback(ip: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip).is_loopback
+    except ValueError:
+        return False
+
+
 class LoginLimiter:
     """Per-IP and global failed-login counters, persisted in SQLite."""
 
@@ -104,10 +112,17 @@ class LoginLimiter:
         self.repo = repo
         self._lock = asyncio.Lock()
 
+    @staticmethod
+    def _scopes(ip: str) -> tuple[str, ...]:
+        """Loopback (the SSH tunnel) is outside the global scope: otherwise
+        anyone on the LAN could keep the admin locked out by failing
+        logins on purpose. It still has its own per-IP limit."""
+        return (f"ip:{ip}",) if is_loopback(ip) else (f"ip:{ip}", "global")
+
     async def locked_until(self, ip: str) -> datetime | None:
         now = _now()
         latest: datetime | None = None
-        for scope in (f"ip:{ip}", "global"):
+        for scope in self._scopes(ip):
             row = await self.repo.get_login_failure(scope)
             if row and row["locked_until"]:
                 until = parse_iso(row["locked_until"])
@@ -120,7 +135,9 @@ class LoginLimiter:
         async with self._lock:
             now = _now()
             triggered = False
-            for scope, limit in ((f"ip:{ip}", IP_MAX_FAILURES), ("global", GLOBAL_MAX_FAILURES)):
+            limits = {f"ip:{ip}": IP_MAX_FAILURES, "global": GLOBAL_MAX_FAILURES}
+            for scope in self._scopes(ip):
+                limit = limits[scope]
                 row = await self.repo.get_login_failure(scope)
                 if row is None or now - parse_iso(row["window_start"]) > FAILURE_WINDOW:
                     count, start = 1, now
