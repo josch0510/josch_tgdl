@@ -22,6 +22,21 @@
     if (msg && !window.confirm(msg)) e.preventDefault();
   }, true);
 
+  // Enter in a field with data-enter-next moves to that field (login: username
+  // -> password) while it is still empty; otherwise the form submits as usual.
+  // Enter that confirms an input-method composition (e.g. Bopomofo) is ignored.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    var sel = e.target.getAttribute && e.target.getAttribute("data-enter-next");
+    if (!sel) return;
+    var next = document.querySelector(sel);
+    if (next && !next.value) {
+      e.preventDefault();
+      next.focus();
+    }
+  });
+
   // Rows-per-page selectors submit their (non-htmx) form on change.
   document.addEventListener("change", function (e) {
     if (e.target.matches && e.target.matches("select[data-autosubmit]") && e.target.form) {

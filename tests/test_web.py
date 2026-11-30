@@ -467,3 +467,11 @@ async def test_per_chat_today_size(web, app, base_dir, with_password) -> None:
     cells = [c.strip() for c in row.replace("</td>", "").split("<td")[1:]]
     values = [c.split(">", 1)[1] for c in cells]
     assert values[1:5] == ["2", "20 B", "3", "4.9 KB"]   # today files, today size, total files, total size
+
+
+async def test_login_enter_moves_to_password(web) -> None:
+    html = (await web.get("/login")).text
+    assert 'data-enter-next="#login-password"' in html and 'id="login-password"' in html
+    from tgdl.web.common import STATIC_DIR
+    js = (STATIC_DIR / "app.js").read_text()
+    assert "data-enter-next" in js and "isComposing" in js      # IME Enter is not hijacked
