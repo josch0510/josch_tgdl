@@ -60,10 +60,10 @@
   <h2>{{ t("dash.per_chat") }}</h2>
   {% if d.per_chat %}
   <table class="table nowrap">
-    <thead><tr><th>{{ t("col.chat") }}</th><th class="num">{{ t("dash.today_files") }}</th><th class="num">{{ t("col.files_total") }}</th><th class="num">{{ t("col.size_total") }}</th><th>{{ t("col.last_download") }}</th></tr></thead>
+    <thead><tr><th>{{ t("col.chat") }}</th><th class="num">{{ t("dash.today_files") }}</th><th class="num">{{ t("dash.today_size") }}</th><th class="num">{{ t("col.files_total") }}</th><th class="num">{{ t("col.size_total") }}</th><th>{{ t("col.last_download") }}</th></tr></thead>
     <tbody>
     {% for c in d.per_chat %}
-      <tr><td>{{ chat_label(c.chat_title) or c.chat_id }}</td><td class="num">{{ c.today_files }}</td><td class="num">{{ c.files }}</td><td class="num">{{ c.bytes | size }}</td><td>{{ local_dt(c.last_at) }}</td></tr>
+      <tr><td>{{ chat_label(c.chat_title) or c.chat_id }}</td><td class="num">{{ c.today_files }}</td><td class="num">{{ c.today_bytes | size }}</td><td class="num">{{ c.files }}</td><td class="num">{{ c.bytes | size }}</td><td>{{ local_dt(c.last_at) }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

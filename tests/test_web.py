@@ -447,3 +447,23 @@ async def test_static_assets_are_versioned(web) -> None:
     r = await web.get(f"/static/app.js?v={digest}")
     assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
     assert (await web.get("/static/app.js")).headers["cache-control"] == "no-cache"
+
+
+async def test_per_chat_today_size(web, app, base_dir, with_password) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from test_history_logs import add_download
+    await add_download(app, base_dir, 1, chat=-5, title="Chan")          # 10 bytes, today
+    await add_download(app, base_dir, 2, chat=-5, title="Chan")          # 10 bytes, today
+    await add_download(app, base_dir, 3, chat=-5, title="Chan")          # moved to yesterday below
+    old = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat(timespec="seconds")
+    await app.repo.db.execute("UPDATE downloads SET downloaded_at=?, file_size=5000 WHERE message_id=3", (old,))
+    await logged_in(web)
+    await web.get("/lang/zh-TW")
+    html = (await web.get("/partials/dashboard")).text
+    table = html.split("各對話統計", 1)[1]
+    assert "今日下載量" in table.split("</thead>")[0]
+    row = table.split("<tbody>", 1)[1].split("</tr>", 1)[0]
+    cells = [c.strip() for c in row.replace("</td>", "").split("<td")[1:]]
+    values = [c.split(">", 1)[1] for c in cells]
+    assert values[1:5] == ["2", "20 B", "3", "4.9 KB"]   # today files, today size, total files, total size

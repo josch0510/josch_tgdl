@@ -343,11 +343,13 @@ class Repository:
         rows = await self.db.fetchall(
             "SELECT d.chat_id, COALESCE(m.chat_title, MAX(d.chat_title)) AS chat_title, "
             "COUNT(*) AS files, COALESCE(SUM(d.file_size), 0) AS bytes, "
-            "SUM(CASE WHEN d.downloaded_at >= ? THEN 1 ELSE 0 END) AS today_files, "
+            "SUM(CASE WHEN d.downloaded_at >= :today THEN 1 ELSE 0 END) AS today_files, "
+            "COALESCE(SUM(CASE WHEN d.downloaded_at >= :today THEN d.file_size ELSE 0 END), 0) "
+            "AS today_bytes, "
             "MAX(d.downloaded_at) AS last_at "
             "FROM downloads d LEFT JOIN monitors m ON m.chat_id = d.chat_id "
-            "GROUP BY d.chat_id ORDER BY last_at DESC, d.chat_id LIMIT ? OFFSET ?",
-            (iso(today_start), limit, offset))
+            "GROUP BY d.chat_id ORDER BY last_at DESC, d.chat_id LIMIT :limit OFFSET :offset",
+            {"today": iso(today_start), "limit": limit, "offset": offset})
         return [dict(r) for r in rows]
 
     async def count_download_chats(self) -> int:
