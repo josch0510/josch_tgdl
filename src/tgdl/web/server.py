@@ -50,14 +50,20 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
         is_static = scope["path"].startswith("/static/")
+        versioned = is_static and b"v=" in scope.get("query_string", b"")
 
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers", []))
                 existing = {k.lower() for k, _ in headers}
                 headers += [(k, v) for k, v in SECURITY_HEADERS if k not in existing]
-                if not is_static and b"cache-control" not in existing:
-                    headers.append((b"cache-control", b"no-store"))
+                if b"cache-control" not in existing:
+                    if versioned:    # URL changes whenever the content changes
+                        headers.append((b"cache-control", b"public, max-age=31536000, immutable"))
+                    elif is_static:  # always revalidate (ETag / Last-Modified)
+                        headers.append((b"cache-control", b"no-cache"))
+                    else:
+                        headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
             await send(message)
 

@@ -433,3 +433,17 @@ async def test_dashboard_total_speed(web, app, with_password) -> None:
     total = html.split('class="total-row"', 1)[1].split("</tr>", 1)[0]
     assert "合計（3 個下載中）" in total and "1.5 MB/s" in total
     app.pool.active.clear()
+
+
+async def test_static_assets_are_versioned(web) -> None:
+    """Regression: an updated app.js was not picked up because browsers kept
+    a heuristically cached copy of /static/app.js."""
+    import hashlib
+
+    from tgdl.web.common import STATIC_DIR
+    html = (await web.get("/login")).text
+    digest = hashlib.sha256((STATIC_DIR / "app.js").read_bytes()).hexdigest()[:12]
+    assert f'src="/static/app.js?v={digest}"' in html and "/static/app.css?v=" in html
+    r = await web.get(f"/static/app.js?v={digest}")
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+    assert (await web.get("/static/app.js")).headers["cache-control"] == "no-cache"

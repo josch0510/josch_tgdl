@@ -36,7 +36,10 @@
     var box = document.getElementById(role + "-chips");
     if (!box) return;
     var name = box.getAttribute("data-chip-name");
-    if (box.querySelector('[data-chip-id="' + CSS.escape(id) + '"]')) return;
+    var chips = box.querySelectorAll("[data-chip-id]");
+    for (var i = 0; i < chips.length; i++) {
+      if (chips[i].getAttribute("data-chip-id") === id) return;   // already selected
+    }
     if (!box.hasAttribute("data-chip-multi")) box.textContent = "";
     var chip = document.createElement("span");
     chip.className = "chip";

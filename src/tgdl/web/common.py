@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import datetime
 from pathlib import Path
@@ -62,6 +63,25 @@ def make_local_dt(app: "App") -> Any:
     return local_dt
 
 
+def _static_versions() -> dict[str, str]:
+    """Content hash per static file: a changed file gets a new URL, so a
+    browser never keeps using an outdated app.js / app.css after an update."""
+    versions = {}
+    for f in STATIC_DIR.iterdir():
+        if f.is_file():
+            versions[f.name] = hashlib.sha256(f.read_bytes()).hexdigest()[:12]
+    return versions
+
+
+STATIC_VERSIONS = _static_versions()
+
+
+def static_url(name: str) -> str:
+    version = STATIC_VERSIONS.get(name)
+    return f"/static/{name}?v={version}" if version else f"/static/{name}"
+
+
+templates.env.globals["static_url"] = static_url
 templates.env.filters["size"] = human_size
 templates.env.globals["qs_with"] = qs_with
 templates.env.filters["duration"] = human_duration
