@@ -72,6 +72,17 @@
   </section>
 
   <section class="card stack">
+    <h2>{{ t("nav.forwards") }}</h2>
+    <div class="grid2">
+      <label>{{ t("settings.field_forward_min_interval") }}
+        <input type="number" name="forward_min_interval" value="{{ v.forward_min_interval }}" min="1" max="300" required></label>
+      <label>{{ t("settings.field_forward_hourly_limit") }}
+        <input type="number" name="forward_hourly_limit" value="{{ v.forward_hourly_limit }}" min="1" max="1000" required></label>
+    </div>
+    <span class="hint">{{ t("forward.risk_hint") }}</span>
+  </section>
+
+  <section class="card stack">
     <h2>{{ t("settings.interface") }}</h2>
     <label>{{ t("settings.field_language") }}
       <select name="language">

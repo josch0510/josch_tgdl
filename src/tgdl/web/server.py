@@ -130,7 +130,7 @@ class HostGuardMiddleware:
 
 
 def create_app(core: "App") -> FastAPI:
-    from .routes import auth, dashboard, history, logs, monitors, settings
+    from .routes import auth, dashboard, forwards, history, logs, monitors, settings
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.core = core
@@ -141,7 +141,7 @@ def create_app(core: "App") -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    for module in (auth, dashboard, monitors, settings, history, logs):
+    for module in (auth, dashboard, monitors, forwards, settings, history, logs):
         app.include_router(module.router)
 
     @app.exception_handler(LoginRequired)

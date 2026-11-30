@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}{{ t("forward.edit_title") if v.id else t("forward.add") }}{% endblock %}
+{% macro chip(c, name) -%}
+<span class="chip" data-chip-id="{{ c.chat_id }}">{{ chat_label(c.title) }}
+  <input type="hidden" name="{{ name }}" value="{{ c.chat_id }}">
+  <button type="button" class="chip-remove" aria-label="{{ t('common.remove') }}">×</button></span>
+{%- endmacro %}
+{% block content %}
+<p><a class="btn btn-small" href="{{ back }}" role="button">← {{ t("forward.back") }}</a></p>
+<h1>{{ t("forward.edit_title") if v.id else t("forward.add") }}</h1>
+{% if error %}<div class="banner banner-err" role="alert">{{ t(error) }}{% if error_detail %} <code>{{ error_detail }}</code>{% endif %}</div>{% endif %}
+
+<form method="post" action="/forwards/save" class="card stack" id="rule-form">{{ csrf() }}
+  <input type="hidden" name="back" value="{{ back }}">
+  {% if v.id %}<input type="hidden" name="rule_id" value="{{ v.id }}">{% endif %}
+  <label>{{ t("forward.name") }}<input type="text" name="name" value="{{ v.name }}" required maxlength="100"></label>
+  <label class="check"><input type="checkbox" name="enabled" value="1" {% if v.enabled %}checked{% endif %}> {{ t("monitors.enabled") }}</label>
+
+  <fieldset>
+    <legend>{{ t("forward.sources") }}</legend>
+    <div class="chips" id="source-chips" data-chip-name="source" data-chip-multi="1">
+      {% for s in v.sources %}{{ chip(s, "source") }}{% endfor %}
+    </div>
+    <div class="search-row">
+      <input type="search" name="q" placeholder="{{ t('monitors.search') }}" aria-label="{{ t('forward.sources') }}"
+             hx-get="/forwards/chats?role=source" hx-trigger="input changed delay:300ms, search" hx-target="#source-results">
+    </div>
+    <div id="source-results" class="picker-results"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{ t("forward.conditions") }}</legend>
+    <label>{{ t("forward.keywords") }}
+      <textarea name="keywords" rows="4" maxlength="6000">{{ v.keywords }}</textarea>
+      <span class="hint">{{ t("forward.keywords_hint") }}</span></label>
+    <div class="checks">
+      {% for m in keyword_modes %}<label class="check"><input type="radio" name="keyword_mode" value="{{ m }}" {% if v.keyword_mode == m %}checked{% endif %}> {{ t("forward.kw_" ~ m) }}</label>{% endfor %}
+    </div>
+    <label class="check"><input type="checkbox" name="require_link" value="1" {% if v.require_link %}checked{% endif %}> {{ t("forward.require_link") }}</label>
+    <label>{{ t("forward.domains") }}
+      <textarea name="link_domains" rows="3" maxlength="3000" placeholder="youtube.com&#10;github.com">{{ v.link_domains }}</textarea>
+      <span class="hint">{{ t("forward.domains_hint") }}</span></label>
+    <p class="hint">{{ t("forward.conditions_hint") }}</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{ t("forward.target") }}</legend>
+    <div class="chips" id="target-chips" data-chip-name="target">
+      {% if v.target %}{{ chip(v.target, "target") }}{% endif %}
+    </div>
+    <div class="search-row">
+      <input type="search" name="q" placeholder="{{ t('forward.target_search') }}" aria-label="{{ t('forward.target') }}"
+             hx-get="/forwards/chats?role=target" hx-trigger="input changed delay:300ms, search, load" hx-target="#target-results">
+    </div>
+    <div id="target-results" class="picker-results"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{ t("forward.mode") }}</legend>
+    {% for m in modes %}<label class="check"><input type="radio" name="mode" value="{{ m }}" {% if v.mode == m %}checked{% endif %}> {{ t("forward.mode_" ~ m) }}</label>{% endfor %}
+    <span class="hint">{{ t("forward.mode_hint") }}</span>
+  </fieldset>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">{{ t("common.save") }}</button>
+    <a class="btn" href="{{ back }}" role="button">{{ t("common.cancel") }}</a>
+  </div>
+</form>
+{% endblock %}

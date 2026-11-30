@@ -114,6 +114,7 @@ then open <http://localhost:8080>.
 | Dashboard | Active downloads (progress, speed, ETA), queue, failures, today's files/size, per-chat stats, FloodWait countdown |
 | Monitors | Search your chats — channels, groups, private chats, bots, *Saved Messages* — by name or @username, filter by type, and add them; enable/disable/remove; per-chat settings; backfill a date range; backfill task list |
 | History | Search by chat, category, date, filename; *Failed* tab with retry (one or all); re-download files missing on disk |
+| Forwarding | Rules that forward new messages containing keywords and/or links (optionally only certain domains) from chosen chats to a channel, group or Saved Messages; forward history with retry; pause / resume |
 | Logs | Tail of `tgdl.log` or `audit.log`, minimum level, text filter, live updates |
 | Settings | Default directory, concurrency, media types, path template, prefix, timezone, category mapping, default language |
 
@@ -123,6 +124,29 @@ Every list (monitored chats, chat search results, backfill tasks, per-chat
 stats, history, logs) is paginated: 25 rows by default, 10 / 25 / 50 selectable;
 the choice is remembered per list in the browser, and actions return to the
 same page.
+
+## Forwarding rules
+
+A rule watches **new** messages in its source chats (any of your chats; they do
+not need a download monitor) and forwards matching ones to one target chat.
+
+- Conditions: keywords (one per line, *any* or *all*, case-insensitive, in the
+  text and media captions) and/or *must contain a link*, optionally limited to
+  domains (`example.com` includes subdomains; links hidden behind text count).
+  All configured conditions must hold.
+- Mode: *Forward* (shows "Forwarded from") or *Hide sender*. Attachments go
+  with the message; albums are forwarded as a whole.
+- Each message is forwarded to a target at most once; messages created by
+  forwarding are never forwarded again (no loops).
+- Sending is queued and rate limited (Settings: seconds between forwards,
+  default 5; forwards per hour, default 60). FloodWait / slow mode are waited
+  out. **If Telegram limits the account (PeerFlood), all forwarding pauses** until
+  you resume it on the Forwarding page.
+- Sources that restrict saving/forwarding content cannot be forwarded; the
+  history shows the reason.
+
+This uses your own account: forwarding a lot, or into other people's groups,
+can get it limited. Prefer your own channel or group as the target.
 
 ## File organization
 
@@ -372,6 +396,18 @@ ssh -N -L 8080:127.0.0.1:8080 您的帳號@debian主機
 所有設定都存在 SQLite 中，修改後立即生效，不需要重新啟動。
 
 所有列表（監控中的對話、對話搜尋結果、歷史回補任務、各對話統計、下載紀錄、日誌）都有分頁：預設每頁 25 列，可改為 10、25 或 50 列，每個列表的選擇會分別記在瀏覽器中；在某一頁執行操作後，會回到同一頁。
+
+### 轉發規則
+
+每條規則會監看來源對話中的**新**訊息（任何對話皆可，不需先加入下載監控），把符合條件的訊息轉發到一個目的地。
+
+- **條件**：關鍵字（每行一個，可選「符合任一」或「符合全部」，不分大小寫，比對文字與媒體說明）和／或「必須包含連結」，可限定網域（`example.com` 包含子網域；隱藏在文字下的連結也算）。所有設定的條件需同時成立
+- **方式**：「轉發」（顯示「轉發自」）或「隱藏來源」；附件隨訊息一起轉發，相簿整組轉發
+- 同一則訊息對同一個目的地只會轉發一次；由轉發產生的訊息不會再被轉發（不會互轉）
+- 轉發會排隊並限速（設定頁：轉發間隔預設 5 秒、每小時上限預設 60 則）；遇到 FloodWait 或慢速模式會自動等待。**若 Telegram 限制了帳號（PeerFlood），會暫停所有轉發**，需到「轉發規則」頁手動恢復
+- 來源若限制儲存或轉發內容，就無法轉發，轉發紀錄會顯示原因
+
+轉發使用的是您自己的帳號：大量轉發或轉到別人的群組，可能導致帳號被限制，建議目的地使用您自己的頻道或群組。
 
 ### 檔案整理
 

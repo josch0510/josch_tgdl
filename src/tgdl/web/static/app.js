@@ -29,6 +29,38 @@
     }
   });
 
+  // Chat picker (forwarding rules): [data-pick="source|target"] buttons add a
+  // chip with a hidden input to #source-chips / #target-chips. Built with DOM
+  // APIs only (chat names are untrusted text).
+  function addChip(role, id, title) {
+    var box = document.getElementById(role + "-chips");
+    if (!box) return;
+    var name = box.getAttribute("data-chip-name");
+    if (box.querySelector('[data-chip-id="' + CSS.escape(id) + '"]')) return;
+    if (!box.hasAttribute("data-chip-multi")) box.textContent = "";
+    var chip = document.createElement("span");
+    chip.className = "chip";
+    chip.setAttribute("data-chip-id", id);
+    chip.appendChild(document.createTextNode(title + " "));
+    var input = document.createElement("input");
+    input.type = "hidden"; input.name = name; input.value = id;
+    chip.appendChild(input);
+    var rm = document.createElement("button");
+    rm.type = "button"; rm.className = "chip-remove"; rm.textContent = "\u00d7";
+    rm.setAttribute("aria-label", "remove");
+    chip.appendChild(rm);
+    box.appendChild(chip);
+  }
+  document.addEventListener("click", function (e) {
+    var pick = e.target.closest && e.target.closest("[data-pick]");
+    if (pick) {
+      addChip(pick.getAttribute("data-pick"), pick.getAttribute("data-chat-id"), pick.getAttribute("data-chat-title"));
+      return;
+    }
+    var rm = e.target.closest && e.target.closest(".chip-remove");
+    if (rm && rm.parentNode) rm.parentNode.remove();
+  });
+
   // "Use default" checkboxes disable the custom inputs: data-toggles="#id"
   function syncToggles(root) {
     (root || document).querySelectorAll("input[data-toggles]").forEach(function (cb) {

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager_nav with context %}
+{% block title %}{{ t("nav.forwards") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.forwards") }}</h1>
+
+{% if paused %}
+<div class="banner banner-warn" role="status">
+  <strong>{{ t("forward.paused_title") }}</strong> {{ t("forward.paused_" ~ paused) }}
+  <form method="post" action="/forwards/resume" class="inline">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+    <button type="submit" class="btn btn-small btn-primary">{{ t("forward.resume") }}</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card-head">
+  <nav class="tabs">
+    <a href="/forwards" {% if tab == "rules" %}aria-current="page"{% endif %}>{{ t("forward.tab_rules") }}</a>
+    <a href="/forwards?tab=history" {% if tab == "history" %}aria-current="page"{% endif %}>{{ t("forward.tab_history") }}
+      {% if counts.get("failed") %}<span class="badge">{{ counts.failed }}</span>{% endif %}</a>
+  </nav>
+  <div class="form-actions">
+    <span class="muted small">{{ t("forward.queue", pending=counts.get("pending", 0) + counts.get("running", 0)) }}</span>
+    {% if not paused %}
+    <form method="post" action="/forwards/pause" class="inline" data-confirm="{{ t('forward.confirm_pause') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="btn btn-small">{{ t("forward.pause") }}</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-small btn-primary" href="/forwards/new?back={{ back | urlencode }}" role="button">{{ t("forward.add") }}</a>
+  </div>
+</div>
+
+{% if tab == "rules" %}
+<section class="card">
+  {% if pager.total %}
+  <table class="table">
+    <thead><tr><th>{{ t("forward.name") }}</th><th>{{ t("forward.sources") }}</th><th>{{ t("forward.conditions") }}</th><th>{{ t("forward.target") }}</th><th>{{ t("col.status") }}</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rules %}
+      <tr>
+        <td><strong>{{ r.name }}</strong><br><span class="muted small">{{ t("forward.mode_" ~ r.mode) }}</span></td>
+        <td class="small">{% for s in r.sources %}{{ chat_label(s.title) }}{{ "、" if not loop.last }}{% endfor %}</td>
+        <td class="small">
+          {% if r.keywords %}{{ t("forward.kw_" ~ r.keyword_mode) }}：{% for k in r.keywords %}<code>{{ k }}</code>{{ " " if not loop.last }}{% endfor %}<br>{% endif %}
+          {% if r.require_link %}{{ t("forward.has_link") }}{% if r.link_domains %}（{{ r.link_domains | join("、") }}）{% endif %}{% endif %}
+        </td>
+        <td>{{ chat_label(r.target_title) }}</td>
+        <td>
+          <form method="post" action="/forwards/{{ r.id }}/toggle" class="inline">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+            <button type="submit" class="btn btn-small {{ 'btn-on' if r.enabled else 'btn-off' }}">{{ t("monitors.enabled") if r.enabled else t("monitors.disabled") }}</button>
+          </form>
+        </td>
+        <td class="nowrap-cell">
+          <a class="btn btn-small" href="/forwards/{{ r.id }}/edit?back={{ back | urlencode }}" role="button">{{ t("monitors.edit_settings") }}</a>
+          <form method="post" action="/forwards/{{ r.id }}/delete" class="inline" data-confirm="{{ t('forward.confirm_remove', name=r.name) }}">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+            <button type="submit" class="btn btn-small btn-danger">{{ t("common.remove") }}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {{ pager_nav(pager, "/forwards", query, t) }}
+  {% else %}
+  <p class="muted">{{ t("forward.no_rules") }}</p>
+  {% endif %}
+  <p class="hint">{{ t("forward.risk_hint") }}</p>
+</section>
+{% else %}
+<form method="get" action="/forwards" class="card filters">
+  <input type="hidden" name="tab" value="history">
+  <label>{{ t("col.status") }}
+    <select name="status">
+      <option value="">{{ t("history.all") }}</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ t("forward.status_" ~ s) }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ t("forward.rule") }}
+    <select name="rule">
+      <option value="">{{ t("history.all") }}</option>
+      {% for r in rules_all %}<option value="{{ r.id }}" {% if filters.rule == r.id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="grow">{{ t("forward.search_text") }}<input type="search" name="q" value="{{ filters.q }}" maxlength="200"></label>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">{{ t("history.search") }}</button>
+    <a class="btn" href="/forwards?tab=history">{{ t("history.reset") }}</a>
+  </div>
+</form>
+<section class="card">
+  {% if history %}
+  <table class="table">
+    <thead><tr><th>{{ t("forward.time") }}</th><th>{{ t("forward.rule") }}</th><th>{{ t("forward.route") }}</th><th>{{ t("forward.message") }}</th><th>{{ t("col.status") }}</th><th></th></tr></thead>
+    <tbody>
+    {% for f in history %}
+      <tr>
+        <td class="nowrap-cell">{{ local_dt(f.updated_at) }}</td>
+        <td>{{ f.rule_name }}</td>
+        <td class="small">{{ chat_label(f.source_title) }} → {{ chat_label(f.target_title) }}<br><span class="muted">#{{ f.message_ids | join(", #") }}</span></td>
+        <td class="preview">{{ f.preview }}</td>
+        <td>{{ t("forward.status_" ~ f.status) }}{% if f.error %}<br><span class="{{ 'text-err' if f.status == 'failed' else 'muted' }} small">{{ t_or("forward.error_" ~ f.error, f.error) }}</span>{% endif %}</td>
+        <td>
+          {% if f.status == "failed" %}
+          <form method="post" action="/forwards/history/{{ f.id }}/retry" class="inline">{{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+            <button type="submit" class="btn btn-small">{{ t("history.retry") }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {{ pager_nav(pager, "/forwards", query, t) }}
+  {% else %}
+  <p class="muted">{{ t("history.empty") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -47,6 +47,10 @@ def defaults(cfg: AppConfig) -> dict[str, Any]:
         "language": "zh-TW",
         "resume_downloads": True,
         "default_direction": "all",
+        # forwarding (own account: be gentle to avoid spam limits)
+        "forward_min_interval": 5,      # seconds between two forwards
+        "forward_hourly_limit": 60,     # forwards per rolling hour
+        "forward_paused": "",           # non-empty = paused (reason code)
     }
 
 
@@ -88,6 +92,17 @@ def validate_setting(cfg: AppConfig, key: str, value: Any) -> Any:
             if str(value).lower() in ("0", "false", "off", "no", ""):
                 return False
             raise SettingsError(key, "settings.invalid")
+        if key in ("forward_min_interval", "forward_hourly_limit"):
+            n = int(value)
+            lo, hi = (1, 300) if key == "forward_min_interval" else (1, 1000)
+            if not lo <= n <= hi:
+                raise SettingsError(key, f"settings.range_{key}")
+            return n
+        if key == "forward_paused":
+            v = str(value)
+            if v and v not in ("manual", "peer_flood"):
+                raise SettingsError(key, "settings.invalid")
+            return v
         if key == "default_direction":
             if value not in DIRECTIONS:
                 raise SettingsError(key, "settings.invalid")

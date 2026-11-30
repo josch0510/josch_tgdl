@@ -30,7 +30,9 @@ from .settings import SettingsService
 from .storage.db import Database
 from .storage.repo import Repository
 from .telegram.backfill import BackfillManager
+from .storage.forward_repo import ForwardRepository
 from .telegram.client import DialogCache
+from .telegram.forwarder import ForwardManager
 from .telegram.monitor import MonitorManager
 
 log = logging.getLogger("tgdl.app")
@@ -57,6 +59,9 @@ class App:
     monitors: MonitorManager
     backfill: BackfillManager
     dialogs: DialogCache
+    forward_repo: ForwardRepository
+    forward_gate: FloodGate
+    forwarder: ForwardManager
     me_name: str = ""
     started_at: float = field(default_factory=time.time)
     shutting_down: asyncio.Event = field(default_factory=asyncio.Event)
@@ -75,11 +80,14 @@ class App:
         monitors = MonitorManager(client, repo, queue, api_gate, bus)
         backfill = BackfillManager(client, repo, settings, queue, api_gate, bus)
         dialogs = DialogCache(client, api_gate)
+        forward_repo = ForwardRepository(db)
+        forward_gate = FloodGate("forward", bus)
+        forwarder = ForwardManager(client, forward_repo, settings, forward_gate, bus)
         return cls(cfg, client, db, repo, settings, bus, download_gate, api_gate, pipeline,
-                   queue, pool, monitors, backfill, dialogs)
+                   queue, pool, monitors, backfill, dialogs, forward_repo, forward_gate, forwarder)
 
     def flood_status(self) -> list[dict[str, Any]]:
-        return [self.download_gate.status(), self.api_gate.status()]
+        return [self.download_gate.status(), self.api_gate.status(), self.forward_gate.status()]
 
     def forward_logs(self) -> Callable[[], None]:
         """Publish new log records as 'log' events (log viewer live mode).
@@ -183,6 +191,7 @@ async def shutdown(app: App) -> None:
     await stop_web(app)
     app.queue.accepting = False
     await app.monitors.detach()
+    await app.forwarder.stop()
     await app.backfill.stop_all()
     await app.pool.stop()
     if app.settings.get("resume_downloads"):
@@ -227,8 +236,12 @@ async def run_server(cfg: AppConfig, t: Translate, args: argparse.Namespace) -> 
         await repo.fail_stale_backfills()
         await app.monitors.load()
         app.monitors.attach()
+        await app.forward_repo.reset_running()
+        await app.forwarder.load()
+        app.forwarder.attach()
         await warm_entity_cache(app)
         app.pool.start()
+        app.forwarder.start()
         detach_logs = app.forward_logs()
         extra_tasks.append(asyncio.create_task(monitor_resync(app), name="monitor-resync"))
 

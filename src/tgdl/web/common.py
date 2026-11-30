@@ -116,6 +116,9 @@ def render(request: Request, name: str, status_code: int = 200, **ctx: Any) -> R
     ctx.update(
         t=t,
         chat_label=lambda title: t("chat_type.saved") if title == SAVED_MESSAGES_TITLE else title,
+        # translation when the key exists, else the fallback (e.g. raw error codes)
+        t_or=lambda key, fallback: t(key) if get_translator().has(key) else fallback,
+        forward_paused=app.forwarder.paused,
         lang=get_lang(request),
         csrf_token=session.csrf_token if session else "",
         logged_in=session is not None,

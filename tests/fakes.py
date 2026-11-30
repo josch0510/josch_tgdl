@@ -62,6 +62,9 @@ class FakeTelegram:
         self.dialogs: list[Any] = []
         self.dialog_calls = 0
         self.fail_after_half: dict[int, list[BaseException]] = {}  # msg id -> errors
+        self.forwarded: list[dict[str, Any]] = []
+        self.forward_failures: list[BaseException] = []
+        self._next_out_id = 9000
         self.resume_offsets: list[int] = []
         self.doc_to_msg: dict[int, int] = {}
 
@@ -101,6 +104,22 @@ class FakeTelegram:
         if isinstance(ids, list):
             return [self.messages.get((chat_id, i)) for i in ids]
         return self.messages.get((chat_id, ids))
+
+    async def forward_messages(self, entity: Any, messages: Any, from_peer: Any = None,
+                               drop_author: Any = None) -> Any:
+        if self.forward_failures:
+            raise self.forward_failures.pop(0)
+        ids = messages if isinstance(messages, list) else [messages]
+        self.forwarded.append({"to": entity, "ids": list(ids), "from": from_peer,
+                               "drop_author": drop_author})
+        out = []
+        for i in ids:
+            if (from_peer, i) in self.messages or from_peer is None:
+                self._next_out_id += 1
+                out.append(SimpleNamespace(id=self._next_out_id))
+            else:
+                out.append(None)          # deleted in the source
+        return out
 
     async def get_dialogs(self) -> list[Any]:
         self.dialog_calls += 1
@@ -158,3 +177,14 @@ async def wait_until(predicate: Any, timeout: float = 5.0) -> None:
         if loop.time() > end:
             raise AssertionError("condition not met in time")
         await asyncio.sleep(0.01)
+
+
+def make_text_message(msg_id: int, text: str, *, entities: list[Any] | None = None,
+                      grouped_id: int | None = None, out: bool = False, media: bool = False) -> Any:
+    """A message with text (and optionally media, e.g. an album item)."""
+    m = make_message(msg_id, grouped_id=grouped_id) if media else SimpleNamespace(
+        id=msg_id, date=datetime(2026, 3, 1, tzinfo=timezone.utc), grouped_id=grouped_id, media=None)
+    m.message = text
+    m.entities = entities or []
+    m.out = out
+    return m

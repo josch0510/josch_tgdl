@@ -51,6 +51,8 @@ async def test_migrates_v1_database(tmp_path: Path) -> None:
         m = await repo.get_monitor(-100)
         assert m["chat_title"] == "Old chat" and m["direction"] is None
         assert await repo.list_backfills() == []           # tables missing in v1 are created
+        from tgdl.storage.forward_repo import ForwardRepository
+        assert await ForwardRepository(db).list_rules() == []   # v4 forwarding tables
     finally:
         await db.close()
     db = Database(path)          # second start: no error, no double migration

@@ -1,4 +1,4 @@
--- tgdl schema v3. All timestamps are UTC ISO-8601 strings.
+-- tgdl schema v4. All timestamps are UTC ISO-8601 strings.
 
 CREATE TABLE IF NOT EXISTS settings (
   key         TEXT PRIMARY KEY,
@@ -104,4 +104,61 @@ CREATE TABLE IF NOT EXISTS backfill_tasks (
   error       TEXT,
   created_at  TEXT NOT NULL,
   finished_at TEXT
+);
+
+-- Forwarding rules: forward messages matching keywords / links to a chat.
+CREATE TABLE IF NOT EXISTS forward_rules (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  name            TEXT NOT NULL,
+  enabled         INTEGER NOT NULL DEFAULT 1,
+  sources         TEXT NOT NULL,       -- JSON [{chat_id, title, chat_type}]
+  keywords        TEXT NOT NULL,       -- JSON list
+  keyword_mode    TEXT NOT NULL,       -- any / all
+  require_link    INTEGER NOT NULL DEFAULT 0,
+  link_domains    TEXT NOT NULL,       -- JSON list
+  target_chat_id  INTEGER NOT NULL,
+  target_title    TEXT NOT NULL,
+  target_type     TEXT NOT NULL,
+  mode            TEXT NOT NULL,       -- forward / hide_sender
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+
+-- One row per forward action (an album is one action).
+CREATE TABLE IF NOT EXISTS forwards (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_id          INTEGER,
+  rule_name        TEXT NOT NULL,
+  source_chat_id   INTEGER NOT NULL,
+  source_title     TEXT NOT NULL,
+  message_ids      TEXT NOT NULL,      -- JSON list (album = several)
+  target_chat_id   INTEGER NOT NULL,
+  target_title     TEXT NOT NULL,
+  mode             TEXT NOT NULL,
+  preview          TEXT NOT NULL,      -- start of the matched text
+  status           TEXT NOT NULL,      -- pending / running / done / failed
+  attempts         INTEGER NOT NULL DEFAULT 0,
+  not_before       TEXT,
+  error            TEXT,
+  output_ids       TEXT,               -- JSON list of message ids in the target
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_forwards_status ON forwards(status, id);
+CREATE INDEX IF NOT EXISTS ix_forwards_updated ON forwards(updated_at);
+
+-- Dedup: a message is forwarded to a given chat at most once.
+CREATE TABLE IF NOT EXISTS forward_keys (
+  source_chat_id  INTEGER NOT NULL,
+  message_id      INTEGER NOT NULL,
+  target_chat_id  INTEGER NOT NULL,
+  forward_id      INTEGER NOT NULL,
+  PRIMARY KEY (source_chat_id, message_id, target_chat_id)
+);
+
+-- Messages created by forwarding (never treated as new input).
+CREATE TABLE IF NOT EXISTS forward_outputs (
+  chat_id     INTEGER NOT NULL,
+  message_id  INTEGER NOT NULL,
+  PRIMARY KEY (chat_id, message_id)
 );

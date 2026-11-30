@@ -12,7 +12,7 @@ import aiosqlite
 
 from ..config import ensure_private_file
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 
 # Upgrades for existing databases: (version reached, [(table, column, type)]).
@@ -20,6 +20,7 @@ SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 MIGRATIONS: list[tuple[int, list[tuple[str, str, str]]]] = [
     (2, [("admin", "username", "TEXT")]),        # web login needs a username
     (3, [("monitors", "direction", "TEXT")]),    # received-only option
+    (4, []),                                     # forwarding tables (created by schema.sql)
 ]
 
 

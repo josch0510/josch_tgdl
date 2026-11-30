@@ -32,6 +32,8 @@ def _form_values(settings: dict[str, Any]) -> dict[str, Any]:
         "language": settings["language"],
         "resume_downloads": settings["resume_downloads"],
         "default_direction": settings["default_direction"],
+        "forward_min_interval": settings["forward_min_interval"],
+        "forward_hourly_limit": settings["forward_hourly_limit"],
         "kinds": dict(cm["kinds"]),
         "extensions": {c: ", ".join(cm["extensions"].get(c, [])) for c in CATEGORIES},
         "mime": "\n".join(f"{k} = {v}" for k, v in cm["mime"].items()),
@@ -79,6 +81,8 @@ async def settings_save(request: Request, _s: Session = Depends(require_csrf)) -
         "language": str(form.get("language", "")),
         "resume_downloads": form.get("resume_downloads") == "1",
         "default_direction": str(form.get("default_direction", "all")),
+        "forward_min_interval": str(form.get("forward_min_interval", "5")).strip(),
+        "forward_hourly_limit": str(form.get("forward_hourly_limit", "60")).strip(),
         "kinds": {k: str(form.get(f"kind_{k}", "")) for k in KIND_OPTIONS},
         "extensions": {c: str(form.get(f"ext_{c}", "")) for c in CATEGORIES},
         "mime": str(form.get("mime", "")),
@@ -100,6 +104,8 @@ async def settings_save(request: Request, _s: Session = Depends(require_csrf)) -
             "language": values["language"],
             "resume_downloads": values["resume_downloads"],
             "default_direction": values["default_direction"],
+            "forward_min_interval": values["forward_min_interval"],
+            "forward_hourly_limit": values["forward_hourly_limit"],
             "category_map": category_map,
         })
     except SettingsError as exc:

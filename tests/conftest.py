@@ -61,6 +61,7 @@ async def app(cfg, db, repo, settings, fast):
     a = App.build(cfg, FakeTelegram(), db, repo, settings)
     yield a
     a.queue.accepting = False
+    await a.forwarder.stop()
     await a.monitors.detach()
     await a.backfill.stop_all()
     await a.pool.stop()

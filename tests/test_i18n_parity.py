@@ -74,14 +74,19 @@ def test_every_template_key_is_translated() -> None:
                 missing.add(f"{f.name}:flash.{key}")
     families = {
         "kind": MEDIA_KINDS, "cat": CATEGORIES, "chat_type": ("channel", "group", "user", "saved"),
-        "flood.scope": ("download", "api"), "lang": SUPPORTED,
+        "flood.scope": ("download", "api", "forward"), "lang": SUPPORTED,
         "backfill.status": ("running", "done", "failed", "cancelled"),
         "direction": ("all", "incoming"),
+        "forward.status": ("pending", "running", "done", "failed"),
+        "forward.mode": ("forward", "hide_sender"),
+        "forward.kw": ("any", "all"),
+        "forward.paused": ("manual", "peer_flood"),
         "flash.job": ("skipped", "not_failed"),          # err="job_" + retry_job() result
         "flash": ("bad_range", "already_running", "not_monitored"),  # BackfillError codes
     }
     for prefix, items in families.items():
-        sep = "_" if prefix in ("flood.scope", "backfill.status", "flash.job") else "."
+        sep = "_" if prefix in ("flood.scope", "backfill.status", "flash.job", "forward.status",
+                                "forward.mode", "forward.kw", "forward.paused") else "."
         for item in items:
             if f"{prefix}{sep}{item}" not in en:
                 missing.add(f"{prefix}{sep}{item}")

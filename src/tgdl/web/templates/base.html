@@ -18,6 +18,7 @@
     <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>{{ t("nav.dashboard") }}</a>
     <a href="/monitors" {% if path.startswith("/monitors") %}aria-current="page"{% endif %}>{{ t("nav.monitors") }}</a>
     <a href="/history" {% if path.startswith("/history") %}aria-current="page"{% endif %}>{{ t("nav.history") }}</a>
+    <a href="/forwards" {% if path.startswith("/forwards") %}aria-current="page"{% endif %}>{{ t("nav.forwards") }}</a>
     <a href="/logs" {% if path.startswith("/logs") %}aria-current="page"{% endif %}>{{ t("nav.logs") }}</a>
     <a href="/settings" {% if path.startswith("/settings") %}aria-current="page"{% endif %}>{{ t("nav.settings") }}</a>
   </nav>
@@ -39,6 +40,10 @@
 <main class="container">
   {% if logged_in and path != "/" %}
   <div id="flood-global" data-live-url="/partials/flood" data-live-events="flood">{{ flood_banner(flood, t) }}</div>
+  {% endif %}
+  {% if logged_in and forward_paused and not path.startswith("/forwards") %}
+  <div class="banner banner-warn" role="status"><strong>{{ t("forward.paused_title") }}</strong>
+    {{ t("forward.paused_" ~ forward_paused) }} <a href="/forwards">{{ t("nav.forwards") }} →</a></div>
   {% endif %}
   {% if flash %}
   <div class="banner {{ 'banner-ok' if flash[0] == 'ok' else 'banner-err' }}" role="status">{{ t(flash[1], **flash[2]) }}</div>
