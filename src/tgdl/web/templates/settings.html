@@ -28,6 +28,7 @@
       </select>
       <span class="hint">{{ t("settings.direction_hint") }} {{ t("monitor.direction_saved") }}</span>
     </label>
+    <p class="hint">{{ t("settings.temp_dir") }} <code>{{ temp_dir }}</code>。{{ t("settings.temp_dir_hint") }}</p>
     <label class="check"><input type="checkbox" name="resume_downloads" value="1" {% if v.resume_downloads %}checked{% endif %}> {{ t("settings.field_resume_downloads") }}</label>
     <span class="hint">{{ t("settings.resume_hint") }}</span>
     <fieldset>

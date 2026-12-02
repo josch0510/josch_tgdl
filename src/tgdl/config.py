@@ -71,6 +71,13 @@ class AppConfig:
     web_port: int = 8080
     cookie_secure: bool = False
     extra_hosts: tuple[str, ...] = ()
+    temp_dir_override: Path | None = None
+
+    @property
+    def temp_dir(self) -> Path:
+        """Where unfinished downloads (.part) are written; never inside the
+        download directories unless configured so (TEMP_DIR in .env)."""
+        return self.temp_dir_override or self.data_dir / "partial"
 
     @property
     def allowed_hosts(self) -> list[str]:
@@ -104,6 +111,13 @@ class AppConfig:
     def db_path(self) -> Path:
         return self.data_dir / "tgdl.db"
 
+    @property
+    def part_roots(self) -> tuple[Path, ...]:
+        """Where partial files may live: the temp directory, plus the download
+        roots (partial files of older versions were written next to the
+        download)."""
+        return (Path(os.path.realpath(self.temp_dir)), *self.allowed_base_dirs)
+
     def require_api(self) -> tuple[int, str]:
         if not self.api_id or not self.api_hash:
             raise ConfigError("config.missing_api")
@@ -112,6 +126,7 @@ class AppConfig:
     def prepare_dirs(self) -> None:
         ensure_private_dir(self.data_dir)
         ensure_private_dir(self.logs_dir)
+        ensure_private_dir(self.temp_dir)
 
 
 def load_config(home: Path | None = None) -> AppConfig:
@@ -124,7 +139,7 @@ def load_config(home: Path | None = None) -> AppConfig:
         values = dict(dotenv_values(env_file))
     # Real environment variables override .env
     for k in ("API_ID", "API_HASH", "ALLOWED_BASE_DIRS", "WEB_HOST", "WEB_PORT", "COOKIE_SECURE",
-              "ALLOWED_HOSTS"):
+              "ALLOWED_HOSTS", "TEMP_DIR"):
         if os.environ.get(k):
             values[k] = os.environ[k]
 
@@ -152,6 +167,14 @@ def load_config(home: Path | None = None) -> AppConfig:
     except ValueError as exc:
         raise ConfigError("config.bad_port") from exc
 
+    temp_raw = (values.get("TEMP_DIR") or "").strip()
+    temp_dir = None
+    if temp_raw:
+        tp = Path(temp_raw).expanduser()
+        if not tp.is_absolute():
+            raise ConfigError("config.temp_dir_not_absolute", path=temp_raw)
+        temp_dir = Path(os.path.realpath(tp))
+
     return AppConfig(
         home=home,
         api_id=api_id,
@@ -162,4 +185,5 @@ def load_config(home: Path | None = None) -> AppConfig:
         cookie_secure=_bool(values.get("COOKIE_SECURE")),
         extra_hosts=tuple(h.strip().lower() for h in (values.get("ALLOWED_HOSTS") or "").split(",")
                           if h.strip()),
+        temp_dir_override=temp_dir,
     )

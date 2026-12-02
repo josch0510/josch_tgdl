@@ -53,7 +53,8 @@ async def test_stop_keeps_part_and_resumes(app, base_dir) -> None:
     await wait_until(lambda: is_status(app, jid, "done"))
     assert app.client.resume_offsets == [512]  # 514 aligned down to 256
     final = Path((await app.repo.db.fetchone("SELECT saved_path FROM downloads"))[0])
-    assert final.read_bytes() == PAYLOAD and final.with_name(final.name + ".part") == part
+    assert final.read_bytes() == PAYLOAD and final.name == "1_file.bin"
+    assert part == app.cfg.temp_dir / f"job-{jid}.part"            # kept in the temp directory
     assert not part.exists() and (await app.repo.get_job(jid))["part_path"] is None
 
 

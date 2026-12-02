@@ -3,8 +3,10 @@ optionally resume an interrupted .part."""
 
 from __future__ import annotations
 
+import errno
 import inspect
 import os
+import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -75,8 +77,33 @@ def resume_offset(part: Path, expected_size: int | None) -> int | None:
     return offset
 
 
-def _final_of(part: Path) -> Path:
-    return part.with_name(part.name[: -len(".part")])
+def move_into_place(src: Path, target: Path) -> Path:
+    """Move a finished temp file to ``target`` (or ``target_N`` if taken)
+    without ever showing a partial file under the final name.
+
+    Same filesystem: an atomic rename. Different filesystems (temp directory
+    on another disk): copy to a hidden sibling, fsync, rename atomically,
+    then delete the temp file."""
+    final = unique_path(target, ignore=src)
+    try:
+        os.replace(src, final)
+        return final
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+    tmp = final.with_name(f".{final.name}.tgdl-copy")
+    try:
+        with open(src, "rb") as fin, open(tmp, "xb", opener=_open_private) as fout:
+            shutil.copyfileobj(fin, fout, 1024 * 1024)
+            fout.flush()
+            os.fsync(fout.fileno())
+        final = unique_path(target, ignore=src)   # re-check after the (slow) copy
+        os.replace(tmp, final)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    src.unlink(missing_ok=True)
+    return final
 
 
 async def download_to_file(client: Any, message: Any, target: Path, *,
@@ -87,23 +114,29 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
                            keep_part: Callable[[BaseException], bool] | None = None,
                            on_resume: Callable[[int], Any] | None = None,
                            throttle: Callable[[int], Awaitable[None]] | None = None,
+                           part: Path | None = None,
                            ) -> tuple[Path, int]:
     """Download ``message``'s media to ``target`` (or ``target_N`` if taken).
 
-    The data goes to ``<final>.part`` first; it is renamed only after the
-    size has been verified. With ``resume_from`` (an existing .part of the
-    same file) the download continues from that file's aligned size.
+    The data goes to the temporary file ``part`` first (by default
+    ``<target>.part`` next to it; tgdl passes a file in its temp directory)
+    and is moved into place only after the size has been verified. With
+    ``resume_from`` (an existing partial file of the same media) the download
+    continues from that file's aligned size.
 
-    On error or cancellation the .part is removed unless ``keep_part(exc)``
-    returns True (resume enabled). Returns (final_path, size).
+    On error or cancellation the partial file is removed unless
+    ``keep_part(exc)`` returns True (resume enabled). Returns (final, size).
     """
     offset = resume_offset(resume_from, expected_size) if resume_from is not None else None
     if offset is not None and resume_from is not None:
-        part, final = resume_from, _final_of(resume_from)
+        part = resume_from
+    elif part is not None:
+        make_dirs(part.parent)
+        part.unlink(missing_ok=True)   # a stale temp file of this job (resume was off)
     else:
         make_dirs(target.parent)
-        final = unique_path(target)
-        part = final.with_name(final.name + ".part")
+        free = unique_path(target)
+        part = free.with_name(free.name + ".part")
     # Progress is cumulative (incl. the resume offset); the throttle only gets
     # the bytes actually received in this download.
     counted = offset or 0
@@ -149,9 +182,8 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
         size = part.stat().st_size
         if size == 0 or (expected_size is not None and size != expected_size):
             raise SizeMismatch(expected_size, size)
-        if final.exists():  # appeared while downloading
-            final = unique_path(final)
-        os.replace(part, final)
+        make_dirs(target.parent)
+        final = move_into_place(part, target)
         return final, size
     except BaseException as exc:
         if keep_part is None or not keep_part(exc):

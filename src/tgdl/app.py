@@ -108,15 +108,30 @@ class App:
 
 
 async def remove_stale_parts(cfg: AppConfig, parts: list[str]) -> int:
-    """Delete .part files left by a crash (only inside allowed roots)."""
+    """Delete .part files left by a crash (only inside the temp directory or
+    the allowed roots)."""
     removed = 0
     for raw in parts:
         try:
-            p = resolve_allowed(raw, cfg.allowed_base_dirs)
+            p = resolve_allowed(raw, cfg.part_roots)
         except PathNotAllowed:
             continue
         if p.name.endswith(".part") and p.is_file():
             p.unlink(missing_ok=True)
+            removed += 1
+    return removed
+
+
+async def sweep_temp_dir(cfg: AppConfig, repo: Repository) -> int:
+    """Delete files in the temp directory that no queued job refers to
+    (left over after a crash with resume off, or of removed jobs)."""
+    if not cfg.temp_dir.is_dir():
+        return 0
+    keep = set(await repo.active_part_paths())
+    removed = 0
+    for f in cfg.temp_dir.iterdir():
+        if f.is_file() and f.name.endswith(".part") and str(f) not in keep:
+            f.unlink(missing_ok=True)
             removed += 1
     return removed
 
@@ -233,6 +248,9 @@ async def run_server(cfg: AppConfig, t: Translate, args: argparse.Namespace) -> 
         if stale:
             removed = await remove_stale_parts(cfg, stale)
             log_event(log, logging.INFO, "startup_cleanup", f"removed {removed} stale .part file(s)")
+        swept = await sweep_temp_dir(cfg, repo)
+        if swept:
+            log_event(log, logging.INFO, "startup_cleanup", f"removed {swept} orphaned temp file(s)")
         await repo.fail_stale_backfills()
         await app.monitors.load()
         app.monitors.attach()

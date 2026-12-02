@@ -127,13 +127,13 @@ def render_unit(cfg: AppConfig, *, system: bool, user: str, lang: str,
         "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6",
     ]
     if system:
-        writable = [home, *cfg.allowed_base_dirs]
+        writable = [home, cfg.temp_dir, *cfg.allowed_base_dirs]
         lines += [
             "PrivateTmp=yes",
             "PrivateDevices=yes",
             "ProtectSystem=strict",
             "ProtectHome=read-only",
-            "# tgdl may only write its own directory and the allowed download directories",
+            "# tgdl may only write its own directory, the temp directory and the download directories",
             "ReadWritePaths=" + " ".join(_q(p) for p in dict.fromkeys(writable)),
             "ProtectKernelTunables=yes",
             "ProtectKernelModules=yes",

@@ -409,5 +409,8 @@
   "settings.rate_range": "必須介於 0 到 10000 MB/s。",
   "dash.rate_limits": "速率限制：",
   "dash.limit_total": "總計",
-  "dash.limit_per": "單檔"
+  "dash.limit_per": "單檔",
+  "config.temp_dir_not_absolute": "TEMP_DIR 必須是絕對路徑：{path}",
+  "settings.temp_dir": "未完成的下載暫存於",
+  "settings.temp_dir_hint": "可在 .env 設定 TEMP_DIR 變更（需重新啟動）。若與下載目錄在不同磁碟，完成時會改用複製而非搬移。"
 }

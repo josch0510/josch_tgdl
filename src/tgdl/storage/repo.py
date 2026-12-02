@@ -301,6 +301,12 @@ class Repository:
             await conn.execute("UPDATE jobs SET part_path = NULL WHERE part_path IS NOT NULL")
         return [r[0] for r in rows]
 
+    async def active_part_paths(self) -> list[str]:
+        """Partial files still needed (queued or running jobs, for resume)."""
+        rows = await self.db.fetchall(
+            "SELECT part_path FROM jobs WHERE part_path IS NOT NULL AND status IN ('pending', 'running')")
+        return [r[0] for r in rows]
+
     async def claim_job(self) -> dict[str, Any] | None:
         """Atomically take the next runnable pending job (counts an attempt)."""
         now = iso()

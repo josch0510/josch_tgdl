@@ -75,13 +75,14 @@ class Pipeline:
         return category, resolve_allowed(path, self.cfg.allowed_base_dirs)
 
     def existing_part(self, job: dict[str, Any]) -> Path | None:
-        """The job's recorded .part file, if it is a real .part inside an
-        allowed root (the DB value is never trusted blindly)."""
+        """The job's recorded .part file, if it is a real .part inside the
+        temp directory or an allowed root (the DB value is never trusted
+        blindly)."""
         raw = job.get("part_path")
         if not raw or not str(raw).endswith(".part"):
             return None
         try:
-            p = resolve_allowed(raw, self.cfg.allowed_base_dirs)
+            p = resolve_allowed(raw, self.cfg.part_roots)
         except PathNotAllowed:
             return None
         return p if p.is_file() else None
@@ -138,7 +139,9 @@ class Pipeline:
             log_event(log, logging.INFO, "download_resume", f"offset={offset} size={expected}",
                       chat=job["chat_id"], msg_id=job["message_id"])
 
-        final, size = await download_to_file(client, message, target, expected_size=expected,
+        # unfinished data lives in the temp directory, never next to the downloads
+        part = self.cfg.temp_dir / f"job-{job['id']}.part"
+        final, size = await download_to_file(client, message, target, expected_size=expected, part=part,
                                              progress=progress, on_part=remember_part,
                                              resume_from=resume_from, keep_part=keep_part,
                                              on_resume=on_resume, throttle=throttle)

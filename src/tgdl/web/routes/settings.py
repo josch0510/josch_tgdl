@@ -47,7 +47,8 @@ def _ctx(request: Request, values: dict[str, Any],
     app = core(request)
     return {"v": values, "error": error, "kinds": MEDIA_KINDS, "kind_options": KIND_OPTIONS,
             "categories": CATEGORIES, "timezones": _TIMEZONES, "languages": SUPPORTED,
-            "allowed_dirs": app.cfg.allowed_base_dirs, "min_c": MIN_CONCURRENCY,
+            "allowed_dirs": app.cfg.allowed_base_dirs, "temp_dir": app.cfg.temp_dir,
+            "min_c": MIN_CONCURRENCY,
             "max_c": MAX_CONCURRENCY}
 
 

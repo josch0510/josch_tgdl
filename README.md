@@ -42,6 +42,7 @@ $EDITOR .env
 | `WEB_HOST`, `WEB_PORT` | Web UI bind address, default `127.0.0.1:8080` |
 | `ALLOWED_HOSTS` | Extra host *names* for the UI, comma separated (localhost, IP addresses and this machine's own host name always work) |
 | `COOKIE_SECURE` | `true` only if the UI is served over HTTPS |
+| `TEMP_DIR` | Directory for unfinished downloads (`*.part`), default `data/partial` here. Best on the same disk as the downloads (otherwise finished files are copied instead of moved) |
 
 ## First run
 
@@ -172,7 +173,9 @@ Every path component is sanitized (no `/`, `..`, control characters; max 255
 bytes in UTF-8 without breaking CJK characters), and the final path is checked
 to be inside `ALLOWED_BASE_DIRS` after resolving symlinks.
 
-Downloads are written to `<name>.part`, size-checked, then renamed. Existing
+Downloads are written to `TEMP_DIR/job-<id>.part` (never into the download
+directories), size-checked, then moved into place atomically (across disks:
+copied to a hidden file, then renamed). Existing
 files are never overwritten (`_1`, `_2`, … is appended). A history record is
 stored only after the rename.
 
@@ -336,6 +339,7 @@ $EDITOR .env
 | `WEB_HOST`、`WEB_PORT` | 網頁介面監聽位址，預設 `127.0.0.1:8080` |
 | `ALLOWED_HOSTS` | 額外允許的主機「名稱」，以逗號分隔（localhost、IP 位址與本機主機名稱一律可用） |
 | `COOKIE_SECURE` | 只有透過 HTTPS 提供網頁時才設為 `true` |
+| `TEMP_DIR` | 未完成下載（`*.part`）的暫存目錄，預設為此目錄下的 `data/partial`。建議與下載目錄放在同一顆磁碟（否則完成時會改用複製而非搬移） |
 
 ### 第一次執行
 
@@ -429,7 +433,7 @@ ssh -N -L 8080:127.0.0.1:8080 您的帳號@debian主機
 - 壓縮分割檔（`.7z.001`、`.zip.002`、`.z01`、`.r00`）會依原本的壓縮格式（7z、zip、rar）分類，自動歸入 Archives，不需要另外設定副檔名
 - 每一段路徑都會經過清理：移除 `/`、`..` 與控制字元，並以 UTF-8 bytes 截斷到 255，不會切壞中文字元
 - 最終路徑會在解析 symlink 之後確認位於 `ALLOWED_BASE_DIRS` 之下
-- 下載時先寫入 `.part`，確認大小正確後才改名，之後才寫入下載紀錄；已存在的檔案不會被覆蓋，會自動加上 `_1`、`_2`
+- 下載時先寫入暫存目錄（`TEMP_DIR/job-<編號>.part`，不會出現在下載目錄中），確認大小正確後才搬移到下載目錄，之後才寫入下載紀錄；已存在的檔案不會被覆蓋，會自動加上 `_1`、`_2`
 
 ### 運作細節
 

@@ -74,12 +74,12 @@ async def test_remove_running_download_stops_it(app, base_dir) -> None:
     second = await submit(app, -1, 2)
     app.pool.start()
     await wait_until(lambda: app.client.concurrent == 1)
-    assert list(base_dir.rglob("*.part"))
+    assert list(app.cfg.temp_dir.glob("*.part"))
     task = app.pool.cancel_job(first)
     assert task is not None
     await asyncio.wait({task}, timeout=5)
     assert await status(app, first) == "cancelled"
-    assert not list(base_dir.rglob("*.part"))              # deleted even with resume on
+    assert not list(app.cfg.temp_dir.glob("*.part"))       # deleted even with resume on
     app.client.gate.set()
     await wait_until(lambda: _done(app, second))           # the worker went on
     assert app.pool.status()["workers"] == 1

@@ -131,10 +131,10 @@ async def test_graceful_stop_requeues_and_removes_part(app, base_dir: Path) -> N
     jid, _ = await submit(app, -1, make_message(1))
     app.pool.start()
     await wait_until(lambda: app.client.concurrent == 1)
-    assert list(base_dir.rglob("*.part"))
+    assert list(app.cfg.temp_dir.glob("*.part")) and not list(base_dir.rglob("*.part"))
     assert (await app.repo.get_job(jid))["part_path"]
     await app.pool.stop()
-    assert not list(base_dir.rglob("*.part"))
+    assert not list(app.cfg.temp_dir.glob("*.part"))
     job = await app.repo.get_job(jid)
     assert job["status"] == "pending" and job["attempts"] == 0
 

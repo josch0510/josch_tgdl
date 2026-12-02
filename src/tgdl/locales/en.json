@@ -409,5 +409,8 @@
   "settings.rate_range": "Must be between 0 and 10000 MB/s.",
   "dash.rate_limits": "Speed limit:",
   "dash.limit_total": "total",
-  "dash.limit_per": "per file"
+  "dash.limit_per": "per file",
+  "config.temp_dir_not_absolute": "TEMP_DIR in .env must be an absolute path: {path}",
+  "settings.temp_dir": "Unfinished downloads are stored in",
+  "settings.temp_dir_hint": "Set TEMP_DIR in .env to change it (restart needed). On another disk than the downloads, finished files are copied instead of moved."
 }

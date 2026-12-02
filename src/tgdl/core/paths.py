@@ -174,10 +174,13 @@ def resolve_allowed(candidate: str | os.PathLike[str], allowed_roots: Sequence[P
     raise PathNotAllowed("dir.outside_allowed", raw)
 
 
-def unique_path(path: Path) -> Path:
-    """Return ``path`` or ``stem_N.ext`` if it (or its .part) already exists."""
+def unique_path(path: Path, *, ignore: Path | None = None) -> Path:
+    """Return ``path`` or ``stem_N.ext`` if it (or its .part) already exists.
+    ``ignore``: a file that does not count as taking a name (the partial
+    file being moved into place)."""
     def taken(p: Path) -> bool:
-        return p.exists() or p.with_name(p.name + ".part").exists()
+        part = p.with_name(p.name + ".part")
+        return p.exists() or (part.exists() and part != ignore)
 
     if not taken(path):
         return path
