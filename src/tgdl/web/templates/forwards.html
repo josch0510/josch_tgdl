@@ -41,6 +41,7 @@
         <td><strong>{{ r.name }}</strong><br><span class="muted small">{{ t("forward.mode_" ~ r.mode) }}</span></td>
         <td class="small">{% for s in r.sources %}{{ chat_label(s.title) }}{{ "、" if not loop.last }}{% endfor %}</td>
         <td class="small">
+          {% if r.categories %}{{ t("forward.file_types") }}：{% for c in r.categories %}{{ t("cat." ~ c) }}{{ "、" if not loop.last }}{% endfor %}<br>{% endif %}
           {% if r.keywords %}{{ t("forward.kw_" ~ r.keyword_mode) }}：{% for k in r.keywords %}<code>{{ k }}</code>{{ " " if not loop.last }}{% endfor %}<br>{% endif %}
           {% if r.require_link %}{{ t("forward.has_link") }}{% if r.link_domains %}（{{ r.link_domains | join("、") }}）{% endif %}{% endif %}
         </td>

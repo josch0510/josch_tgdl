@@ -25,6 +25,7 @@ class RuleData:
     keyword_mode: str = "any"
     require_link: bool = False
     link_domains: list[str] = field(default_factory=list)
+    categories: list[str] = field(default_factory=list)
     mode: str = "forward"
     enabled: bool = True
 
@@ -35,8 +36,8 @@ def _rule(row: sqlite3.Row | None) -> dict[str, Any] | None:
     d = dict(row)
     d["enabled"] = bool(d["enabled"])
     d["require_link"] = bool(d["require_link"])
-    for k in ("sources", "keywords", "link_domains"):
-        d[k] = json.loads(d[k])
+    for k in ("sources", "keywords", "link_domains", "categories"):
+        d[k] = json.loads(d[k] or "[]")
     return d
 
 
@@ -62,20 +63,21 @@ class ForwardRepository:
     def _values(self, r: RuleData) -> tuple[Any, ...]:
         return (r.name, 1 if r.enabled else 0, json.dumps(r.sources, ensure_ascii=False),
                 json.dumps(r.keywords, ensure_ascii=False), r.keyword_mode, 1 if r.require_link else 0,
-                json.dumps(r.link_domains), r.target_chat_id, r.target_title, r.target_type, r.mode)
+                json.dumps(r.link_domains), r.target_chat_id, r.target_title, r.target_type, r.mode,
+                json.dumps(r.categories))
 
     async def create_rule(self, r: RuleData) -> int:
         now = iso()
         return await self.db.execute(
             "INSERT INTO forward_rules(name, enabled, sources, keywords, keyword_mode, require_link, "
-            "link_domains, target_chat_id, target_title, target_type, mode, created_at, updated_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (*self._values(r), now, now))
+            "link_domains, target_chat_id, target_title, target_type, mode, categories, created_at, "
+            "updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*self._values(r), now, now))
 
     async def update_rule(self, rule_id: int, r: RuleData) -> None:
         await self.db.execute(
             "UPDATE forward_rules SET name=?, enabled=?, sources=?, keywords=?, keyword_mode=?, "
             "require_link=?, link_domains=?, target_chat_id=?, target_title=?, target_type=?, mode=?, "
-            "updated_at=? WHERE id=?", (*self._values(r), iso(), rule_id))
+            "categories=?, updated_at=? WHERE id=?", (*self._values(r), iso(), rule_id))
 
     async def set_rule_enabled(self, rule_id: int, enabled: bool) -> None:
         await self.db.execute("UPDATE forward_rules SET enabled=?, updated_at=? WHERE id=?",

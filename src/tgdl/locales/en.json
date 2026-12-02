@@ -334,7 +334,7 @@
   "forward.require_link": "Message must contain a link",
   "forward.domains": "Only links to these domains (optional, one per line)",
   "forward.domains_hint": "example.com also matches its subdomains. Links hidden behind text count too.",
-  "forward.conditions_hint": "Keywords and link conditions must all be met. At least one condition is required.",
+  "forward.conditions_hint": "All configured conditions must be met (file type, keywords, link). At least one condition is required.",
   "forward.has_link": "contains a link",
   "forward.no_rules": "No forwarding rules yet.",
   "forward.risk_hint": "Forwarding uses your own Telegram account. Too many forwards in a short time can get the account limited; prefer your own channel or group as the target.",
@@ -368,7 +368,7 @@
   "forward.err_keyword_too_long": "A keyword can be at most 100 characters.",
   "forward.err_bad_domain": "Invalid domain:",
   "forward.err_too_many_domains": "At most 50 domains.",
-  "forward.err_no_condition": "Set at least one condition: keywords or \"must contain a link\".",
+  "forward.err_no_condition": "Set at least one condition: a file type, keywords or \"must contain a link\".",
   "flash.forward_saved": "Forwarding rule saved.",
   "flash.forward_enabled": "Rule enabled.",
   "flash.forward_disabled": "Rule disabled.",
@@ -412,5 +412,8 @@
   "dash.limit_per": "per file",
   "config.temp_dir_not_absolute": "TEMP_DIR in .env must be an absolute path: {path}",
   "settings.temp_dir": "Unfinished downloads are stored in",
-  "settings.temp_dir_hint": "Set TEMP_DIR in .env to change it (restart needed). On another disk than the downloads, finished files are copied instead of moved."
+  "settings.temp_dir_hint": "Set TEMP_DIR in .env to change it (restart needed). On another disk than the downloads, finished files are copied instead of moved.",
+  "forward.categories": "File types (any of the ticked)",
+  "forward.categories_hint": "Uses the same classification as downloads (Settings > category mapping), incl. split archives such as .7z.001. Ticking only file types forwards every such file.",
+  "forward.file_types": "File types"
 }

@@ -31,6 +31,13 @@
 
   <fieldset>
     <legend>{{ t("forward.conditions") }}</legend>
+    <div>
+      <span class="label-text">{{ t("forward.categories") }}</span>
+      <div class="checks">
+      {% for c in categories %}<label class="check"><input type="checkbox" name="categories" value="{{ c }}" {% if c in v.categories %}checked{% endif %}> {{ t("cat." ~ c) }}</label>{% endfor %}
+      </div>
+      <span class="hint">{{ t("forward.categories_hint") }}</span>
+    </div>
     <label>{{ t("forward.keywords") }}
       <textarea name="keywords" rows="4" maxlength="6000">{{ v.keywords }}</textarea>
       <span class="hint">{{ t("forward.keywords_hint") }}</span></label>

@@ -17,7 +17,9 @@ from telethon.errors import (
     UserBannedInChannelError,
 )
 
+from ..core.categories import classify
 from ..core.matching import MatchRule, extract_links, matches
+from ..core.media import extract_media
 from ..downloader.flood import FLOOD_ERRORS, FloodGate
 from ..downloader.worker import MAX_RETRIES, backoff_delay, is_transient
 from ..events import EventBus
@@ -44,7 +46,8 @@ PERMANENT_ERRORS: dict[type[BaseException], str] = {
 
 def rule_matcher(rule: dict[str, Any]) -> MatchRule:
     return MatchRule(keywords=tuple(rule["keywords"]), keyword_mode=rule["keyword_mode"],
-                     require_link=rule["require_link"], link_domains=tuple(rule["link_domains"]))
+                     require_link=rule["require_link"], link_domains=tuple(rule["link_domains"]),
+                     categories=tuple(rule.get("categories") or ()))
 
 
 class ForwardManager:
@@ -141,9 +144,10 @@ class ForwardManager:
             return []
         text = getattr(message, "message", None) or ""
         links = extract_links(text, getattr(message, "entities", None))
+        category = self._category(message) if any(r.get("categories") for r in rules) else None
         queued: list[int] = []
         for rule in rules:
-            if not matches(rule_matcher(rule), text, links):
+            if not matches(rule_matcher(rule), text, links, category):
                 continue
             grouped_id = getattr(message, "grouped_id", None)
             if grouped_id:
@@ -156,6 +160,14 @@ class ForwardManager:
             if fid:
                 queued.append(fid)
         return queued
+
+    def _category(self, message: Any) -> str | None:
+        """File category of the message's media, with the same mapping as
+        downloads (Settings > category mapping); None without a file."""
+        info = extract_media(message) if getattr(message, "media", None) is not None else None
+        if info is None:
+            return None
+        return classify(info.kind, info.mime_type, info.file_name, self.settings.category_map)
 
     def _source_title(self, rule: dict[str, Any], chat_id: int) -> str:
         return next((s["title"] for s in rule["sources"] if int(s["chat_id"]) == chat_id), str(chat_id))

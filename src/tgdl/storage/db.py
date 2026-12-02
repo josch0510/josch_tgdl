@@ -12,7 +12,7 @@ import aiosqlite
 
 from ..config import ensure_private_file
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 
 # Upgrades for existing databases:
@@ -27,6 +27,7 @@ MIGRATIONS: list[tuple[int, list[tuple[str, str, str]], list[str]]] = [
      # queued jobs used live=0 / backfill=10; they belong to "normal" chats now
      ["UPDATE jobs SET priority = priority + 100 WHERE status IN ('pending', 'running') "
       "AND priority < 100"]),
+    (6, [("forward_rules", "categories", "TEXT NOT NULL DEFAULT '[]'")], []),  # file-type condition
 ]
 
 

@@ -1,4 +1,4 @@
--- tgdl schema v5. All timestamps are UTC ISO-8601 strings.
+-- tgdl schema v6. All timestamps are UTC ISO-8601 strings.
 
 CREATE TABLE IF NOT EXISTS settings (
   key         TEXT PRIMARY KEY,
@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS forward_rules (
   keyword_mode    TEXT NOT NULL,       -- any / all
   require_link    INTEGER NOT NULL DEFAULT 0,
   link_domains    TEXT NOT NULL,       -- JSON list
+  categories      TEXT NOT NULL DEFAULT '[]', -- JSON list of file categories (any of)
   target_chat_id  INTEGER NOT NULL,
   target_title    TEXT NOT NULL,
   target_type     TEXT NOT NULL,

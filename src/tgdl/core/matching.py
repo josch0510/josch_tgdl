@@ -24,10 +24,11 @@ class MatchRule:
     keyword_mode: str = "any"
     require_link: bool = False
     link_domains: tuple[str, ...] = ()
+    categories: tuple[str, ...] = ()     # file categories, any of (Archives, Videos, ...)
 
     @property
     def has_condition(self) -> bool:
-        return bool(self.keywords) or self.require_link
+        return bool(self.keywords) or self.require_link or bool(self.categories)
 
 
 def _utf16_slice(text: str, offset: int, length: int) -> str:
@@ -68,9 +69,12 @@ def domain_matches(host: str, domains: Sequence[str]) -> bool:
     return any(host == d or host.endswith("." + d) for d in domains)
 
 
-def matches(rule: MatchRule, text: str, links: Sequence[str]) -> bool:
-    """All configured conditions must hold (keywords AND link)."""
+def matches(rule: MatchRule, text: str, links: Sequence[str], category: str | None = None) -> bool:
+    """All configured conditions must hold (file category AND keywords AND
+    link). ``category`` is the message's file category (None: no file)."""
     if not rule.has_condition:
+        return False
+    if rule.categories and category not in rule.categories:
         return False
     if rule.keywords:
         haystack = (text or "").casefold()

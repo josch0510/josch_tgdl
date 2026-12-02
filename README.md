@@ -131,7 +131,9 @@ same page.
 A rule watches **new** messages in its source chats (any of your chats; they do
 not need a download monitor) and forwards matching ones to one target chat.
 
-- Conditions: keywords (one per line, *any* or *all*, case-insensitive, in the
+- Conditions: file types (any of Photos / Videos / Audio / Voice / Documents /
+  Archives / Others, classified like downloads, split archives included; e.g.
+  tick Archives + Videos to forward every archive or video), keywords (one per line, *any* or *all*, case-insensitive, in the
   text and media captions) and/or *must contain a link*, optionally limited to
   domains (`example.com` includes subdomains; links hidden behind text count).
   All configured conditions must hold.
@@ -412,7 +414,7 @@ ssh -N -L 8080:127.0.0.1:8080 您的帳號@debian主機
 
 每條規則會監看來源對話中的**新**訊息（任何對話皆可，不需先加入下載監控），把符合條件的訊息轉發到一個目的地。
 
-- **條件**：關鍵字（每行一個，可選「符合任一」或「符合全部」，不分大小寫，比對文字與媒體說明）和／或「必須包含連結」，可限定網域（`example.com` 包含子網域；隱藏在文字下的連結也算）。所有設定的條件需同時成立
+- **條件**：檔案類型（相片／影片／音訊／語音／文件／壓縮檔／其他，符合任一勾選即可，分類規則與下載相同，含壓縮分割檔；例如只勾「壓縮檔」和「影片」就會轉發所有壓縮檔與影片）、關鍵字（每行一個，可選「符合任一」或「符合全部」，不分大小寫，比對文字與媒體說明）和／或「必須包含連結」，可限定網域（`example.com` 包含子網域；隱藏在文字下的連結也算）。所有設定的條件需同時成立
 - **方式**：「轉發」（顯示「轉發自」）或「隱藏來源」；附件隨訊息一起轉發，相簿整組轉發
 - 同一則訊息對同一個目的地只會轉發一次；由轉發產生的訊息不會再被轉發（不會互轉）
 - 轉發會排隊並限速（設定頁：轉發間隔預設 5 秒、每小時上限預設 60 則）；遇到 FloodWait 或慢速模式會自動等待。**若 Telegram 限制了帳號（PeerFlood），會暫停所有轉發**，需到「轉發規則」頁手動恢復

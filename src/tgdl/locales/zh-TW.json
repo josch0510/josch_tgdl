@@ -334,7 +334,7 @@
   "forward.require_link": "訊息必須包含連結",
   "forward.domains": "只限這些網域的連結（選填，每行一個）",
   "forward.domains_hint": "example.com 也包含其子網域。隱藏在文字下的連結也會比對。",
-  "forward.conditions_hint": "關鍵字與連結條件需同時成立；至少要設定一項條件。",
+  "forward.conditions_hint": "設定的條件需同時成立（檔案類型、關鍵字、連結）；至少要設定一項條件。",
   "forward.has_link": "包含連結",
   "forward.no_rules": "尚未建立任何轉發規則。",
   "forward.risk_hint": "轉發使用的是您自己的 Telegram 帳號；短時間大量轉發可能導致帳號被限制，建議目的地使用您自己的頻道或群組。",
@@ -368,7 +368,7 @@
   "forward.err_keyword_too_long": "每個關鍵字最多 100 字。",
   "forward.err_bad_domain": "網域格式錯誤：",
   "forward.err_too_many_domains": "最多 50 個網域。",
-  "forward.err_no_condition": "請至少設定一項條件：關鍵字或「必須包含連結」。",
+  "forward.err_no_condition": "請至少設定一項條件：檔案類型、關鍵字或「必須包含連結」。",
   "flash.forward_saved": "轉發規則已儲存。",
   "flash.forward_enabled": "已啟用規則。",
   "flash.forward_disabled": "已停用規則。",
@@ -412,5 +412,8 @@
   "dash.limit_per": "單檔",
   "config.temp_dir_not_absolute": "TEMP_DIR 必須是絕對路徑：{path}",
   "settings.temp_dir": "未完成的下載暫存於",
-  "settings.temp_dir_hint": "可在 .env 設定 TEMP_DIR 變更（需重新啟動）。若與下載目錄在不同磁碟，完成時會改用複製而非搬移。"
+  "settings.temp_dir_hint": "可在 .env 設定 TEMP_DIR 變更（需重新啟動）。若與下載目錄在不同磁碟，完成時會改用複製而非搬移。",
+  "forward.categories": "檔案類型（符合任一勾選的類型）",
+  "forward.categories_hint": "與下載使用相同的分類規則（設定 > 分類對應），包含 .7z.001 等壓縮分割檔。只勾選檔案類型就會轉發所有該類型的檔案。",
+  "forward.file_types": "檔案類型"
 }

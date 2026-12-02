@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
+from ...core.categories import CATEGORIES
 from ...core.matching import (
     KEYWORD_MODES, MAX_DOMAINS, MAX_KEYWORD_LEN, MAX_KEYWORDS, parse_domains, parse_keywords,
 )
@@ -87,7 +88,7 @@ async def chat_picker(request: Request, q: str = "", role: str = "source",
 def _empty_values() -> dict[str, Any]:
     return {"id": None, "name": "", "enabled": True, "sources": [], "target": None,
             "keywords": "", "keyword_mode": "any", "require_link": False, "link_domains": "",
-            "mode": "forward"}
+            "mode": "forward", "categories": []}
 
 
 def _values_from_rule(r: dict[str, Any]) -> dict[str, Any]:
@@ -96,13 +97,14 @@ def _values_from_rule(r: dict[str, Any]) -> dict[str, Any]:
                        "chat_type": r["target_type"]},
             "keywords": "\n".join(r["keywords"]), "keyword_mode": r["keyword_mode"],
             "require_link": r["require_link"], "link_domains": "\n".join(r["link_domains"]),
-            "mode": r["mode"]}
+            "mode": r["mode"], "categories": r.get("categories") or []}
 
 
 def _form(request: Request, values: dict[str, Any], back: str, error: str | None = None,
           detail: str = "", status_code: int = 200) -> Response:
     return render(request, "forward_form.html", status_code=status_code, v=values, back=back,
-                  error=error, error_detail=detail, modes=FORWARD_MODES, keyword_modes=KEYWORD_MODES)
+                  error=error, error_detail=detail, modes=FORWARD_MODES, keyword_modes=KEYWORD_MODES,
+                  categories=CATEGORIES)
 
 
 @router.get("/forwards/new")
@@ -153,6 +155,7 @@ async def _parse(request: Request, form: Any) -> tuple[dict[str, Any], RuleData 
         "keywords": str(form.get("keywords", "")), "keyword_mode": str(form.get("keyword_mode", "any")),
         "require_link": form.get("require_link") == "1" or bool(domains),
         "link_domains": str(form.get("link_domains", "")), "mode": str(form.get("mode", "forward")),
+        "categories": [c for c in CATEGORIES if c in form.getlist("categories")],
     }
 
     def fail(code: str, detail: str = "") -> tuple[dict[str, Any], None, str, str]:
@@ -182,12 +185,13 @@ async def _parse(request: Request, form: Any) -> tuple[dict[str, Any], RuleData 
         return fail("forward.err_too_many_domains")
     if values["keyword_mode"] not in KEYWORD_MODES or values["mode"] not in FORWARD_MODES:
         return fail("settings.invalid")
-    if not keywords and not values["require_link"]:
+    if not keywords and not values["require_link"] and not values["categories"]:
         return fail("forward.err_no_condition")
     data = RuleData(name=values["name"], sources=sources, target_chat_id=target["chat_id"],
                     target_title=target["title"], target_type=target["chat_type"], keywords=keywords,
                     keyword_mode=values["keyword_mode"], require_link=values["require_link"],
-                    link_domains=domains, mode=values["mode"], enabled=values["enabled"])
+                    link_domains=domains, mode=values["mode"], enabled=values["enabled"],
+                    categories=values["categories"])
     return values, data, None, ""
 
 
@@ -217,7 +221,8 @@ async def save_rule(request: Request, _s: Session = Depends(require_csrf)) -> Re
     audit_web(request, action,
               f"rule={rule_id} name={data.name!r} sources={[s['chat_id'] for s in data.sources]} "
               f"target={data.target_chat_id} mode={data.mode} keywords={len(data.keywords)} "
-              f"link={data.require_link} domains={data.link_domains} enabled={data.enabled}")
+              f"link={data.require_link} domains={data.link_domains} categories={data.categories} "
+              f"enabled={data.enabled}")
     return redirect(back, ok="forward_saved")
 
 
