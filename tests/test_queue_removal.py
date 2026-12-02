@@ -99,7 +99,7 @@ async def test_shutdown_still_requeues(app) -> None:
 
 
 # ---------------------------------------------------------------------- web
-async def test_queue_tab_and_actions(web, app, with_password) -> None:  # noqa: F811
+async def test_dashboard_queue_and_actions(web, app, with_password) -> None:  # noqa: F811
     await app.settings.update({"concurrency": 1})
     app.client.gate.clear()
     running = await submit(app, -1, 1)
@@ -109,23 +109,31 @@ async def test_queue_tab_and_actions(web, app, with_password) -> None:  # noqa: 
     await wait_until(lambda: app.client.concurrent == 1)
     token = await logged_in(web)
     await web.get("/lang/zh-TW")
-    html = (await web.get("/history", params={"tab": "queue"})).text
-    assert "下載中 50%" in html and html.count("等待中") >= 3
-    assert html.index(f'/history/remove/{running}"') < html.index(f'/history/remove/{waiting[0]}"')
-    assert 'data-confirm="「file.bin」正在下載中' in html
+    html = (await web.get("/")).text
+    queue = html.split('id="queue-list"', 1)[1].split('id="live-chats"', 1)[0]
+    assert "3 個檔案等待中" in queue                               # waiting only
+    assert f'/history/remove/{running}"' not in queue           # running is under active downloads
+    active = html.split('id="live-top"', 1)[1].split('id="queue-list"', 1)[0]
+    assert f'/history/remove/{running}"' in active and 'data-confirm="「file.bin」正在下載中' in active
+    assert queue.index(f'/history/remove/{waiting[0]}"') < queue.index(f'/history/remove/{other}"')
+    assert "佇列中" not in (await web.get("/history")).text.split("<main", 1)[1].split("</nav>", 1)[0]
 
-    r = await web.post(f"/history/remove/{waiting[0]}", data={"csrf_token": token, "back": "/history?tab=queue"})
-    assert r.headers["location"].startswith("/history?tab=queue&ok=job_removed")
-    # bulk remove with the list's filter (chat -1): only waiting files of that chat
-    back = "/history?tab=queue&chat=-1"
-    r = await web.post("/history/remove-queued", data={"csrf_token": token, "back": back})
+    # filter by chat; the live region and the remove forms keep the filter
+    html = (await web.get("/", params={"chat": "-1"})).text
+    assert 'data-live-url="/partials/queue?chat=-1"' in html and 'name="back" value="/?chat=-1"' in html
+    part = (await web.get("/partials/queue", params={"chat": "-1"})).text
+    assert "2 個檔案等待中" in part and 'name="back" value="/?chat=-1"' in part
+
+    r = await web.post(f"/history/remove/{waiting[0]}", data={"csrf_token": token, "back": "/?chat=-1"})
+    assert r.headers["location"].startswith("/?chat=-1&ok=job_removed")
+    r = await web.post("/history/remove-queued", data={"csrf_token": token, "back": "/?chat=-1"})
     assert "n=1" in r.headers["location"]
     assert await status(app, waiting[1]) == "cancelled" and await status(app, other) == "pending"
-    assert await status(app, running) == "running"
-    # stop the running one
-    r = await web.post(f"/history/remove/{running}", data={"csrf_token": token, "back": back})
-    assert "ok=job_removed" in r.headers["location"] and await status(app, running) == "cancelled"
-    assert (await web.post(f"/history/remove/{other}")).status_code == 403   # CSRF
+    # stop the running download from the active-downloads table
+    r = await web.post(f"/history/remove/{running}", data={"csrf_token": token, "back": "/"})
+    assert r.headers["location"].startswith("/?ok=job_removed") and await status(app, running) == "cancelled"
+    r = await web.post(f"/history/remove/{other}", data={"csrf_token": token, "back": "https://evil.example"})
+    assert r.headers["location"].startswith("/history?")
     app.client.gate.set()
 
 

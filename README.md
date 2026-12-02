@@ -111,9 +111,9 @@ then open <http://localhost:8080>.
 
 | Page | What you can do |
 |---|---|
-| Dashboard | Active downloads (progress, speed, ETA), queue, failures, today's files/size, per-chat stats, FloodWait countdown |
+| Dashboard | Active downloads (progress, speed, ETA, stop/remove), the queue of waiting files in download order (filter by chat / filename, remove one or all), today's files/size, per-chat stats, FloodWait countdown |
 | Monitors | Search your chats — channels, groups, private chats, bots, *Saved Messages* — by name or @username, filter by type, and add them; enable/disable/remove; per-chat settings; backfill a date range; backfill task list |
-| History | *Downloaded*: search by chat, category, date, filename; re-download files missing on disk. *Queued*: files waiting or downloading, in download order, with remove (one, or all waiting files of the current filter; removing a running download stops it and deletes the partial file). *Failed*: retry or remove (one or all) |
+| History | *Downloaded*: search by chat, category, date, filename; re-download files missing on disk. *Failed*: retry or remove (one or all) |
 | Forwarding | Rules that forward new messages containing keywords and/or links (optionally only certain domains) from chosen chats to a channel, group or Saved Messages; forward history with retry; pause / resume |
 | Logs | Tail of `tgdl.log` or `audit.log`, minimum level, text filter, live updates |
 | Settings | Default directory, concurrency, media types, path template, prefix, timezone, category mapping, default language |
@@ -390,9 +390,9 @@ ssh -N -L 8080:127.0.0.1:8080 您的帳號@debian主機
 
 | 頁面 | 功能 |
 |---|---|
-| 儀表板 | 進行中的下載（進度、速度、剩餘時間）、佇列、失敗數、今日檔案數與下載量、各對話統計、FloodWait 倒數 |
+| 儀表板 | 進行中的下載（進度、速度、剩餘時間，可停止並移除）、依下載順序列出的佇列（可依對話／檔名篩選，可移除單筆或全部等待中的檔案）、今日檔案數與下載量、各對話統計、FloodWait 倒數 |
 | 對話監控 | 搜尋已加入的對話並加入監控；啟用、停用、移除；每個對話的個別設定；依日期範圍回補歷史訊息 |
-| 下載紀錄 | 「已下載」：依對話、分類、日期、檔名搜尋，可重新下載磁碟上遺失的檔案。「佇列中」：依下載順序列出等待中與下載中的檔案，可移除單筆，或移除目前篩選條件下所有等待中的檔案；移除下載中的檔案會停止下載並刪除未完成的部分。「失敗」：可重試或移除（單筆或全部） |
+| 下載紀錄 | 「已下載」：依對話、分類、日期、檔名搜尋，可重新下載磁碟上遺失的檔案。「失敗」：可重試或移除（單筆或全部） |
 | 日誌 | 檢視 `tgdl.log` 或 `audit.log` 的最新內容，可依等級和文字篩選，並可即時更新 |
 | 設定 | 預設目錄、同時下載數、媒體類型、路徑模板、前綴、時區、分類對應、預設語言 |
 

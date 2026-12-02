@@ -15,7 +15,6 @@ from starlette.datastructures import QueryParams
 
 from ...app import remove_stale_parts
 from ...core.categories import CATEGORIES
-from ...core.priority import level_of
 from ...storage.repo import DuplicateDownload, HistoryFilter
 from ...telegram.backfill import BackfillError, local_range_to_utc
 from ..common import (
@@ -40,7 +39,7 @@ def _date(value: str | None) -> date | None:
         return None
 
 
-TABS = ("done", "queue", "failed")
+TABS = ("done", "failed")
 
 
 def _filters(request: Request, qp: Any = None) -> tuple[dict[str, Any], HistoryFilter, str | None]:
@@ -76,8 +75,7 @@ async def history_page(request: Request, _s: Session = Depends(require_session))
     app = core(request)
     raw, f, error = _filters(request)
     pager = get_pager(request, "history")
-    search = {"failed": app.repo.search_failed_jobs, "queue": app.repo.search_queue,
-              "done": app.repo.search_downloads}[raw["tab"]]
+    search = {"failed": app.repo.search_failed_jobs, "done": app.repo.search_downloads}[raw["tab"]]
     rows, total = await search(f, limit=pager.per_page, offset=pager.offset)
     pager.set_total(total)
     if not rows and total:  # page beyond the end (e.g. after removals): show the last page
@@ -86,27 +84,24 @@ async def history_page(request: Request, _s: Session = Depends(require_session))
         exists = await asyncio.to_thread(lambda: [os.path.exists(r["saved_path"]) for r in rows])
         for r, e in zip(rows, exists, strict=True):
             r["exists"] = e
-    elif raw["tab"] == "queue":
-        for i, r in enumerate(rows):
-            r["position"] = pager.offset + i + 1
-            r["level"] = level_of((app.monitors.monitors.get(r["chat_id"]) or {}).get("priority"))
-            active = app.pool.active.get(r["id"])
-            r["percent"] = int(active.done * 100 / active.total) if active and active.total else None
     counts = await app.repo.job_counts()
     base_qs = {k: v for k, v in raw.items() if v}
     return render(
         request, "history.html", raw=raw, rows=rows, total=total, pager=pager,
         error=error, categories=CATEGORIES, chats=await app.repo.history_chats(),
         failed_count=counts.get("failed", 0),
-        queued_count=counts.get("pending", 0) + counts.get("running", 0),
         tab_qs={t: urlencode({**base_qs, "tab": t}) for t in TABS},
         back=current_url(request),
     )
 
 
 def _back(form: Any) -> str:
+    """Return to the history page or the dashboard (queue list) the action
+    came from; anything else falls back to /history."""
     target = str(form.get("back", "/history"))
-    return target if target.startswith("/history") else "/history"
+    if target.startswith("/history") or target == "/" or target.startswith("/?"):
+        return target
+    return "/history"
 
 
 @router.post("/history/retry/{job_id}")

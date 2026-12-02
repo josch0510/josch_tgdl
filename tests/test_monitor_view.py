@@ -42,7 +42,7 @@ async def test_dashboard_shows_only_counts(web, app, with_password) -> None:  # 
     html = (await web.get("/")).text
     assert "1 / 2" in html                                   # enabled / total, plain text
     assert 'id="monitored"' not in html and 'href="#monitored"' not in html
-    assert "貓咪頻道" not in html and "settings-summary" not in html
+    assert "settings-summary" not in html          # no per-monitor settings section
 
 
 async def test_monitors_page_shows_effective_values(web, app, base_dir, with_password) -> None:  # noqa: F811

@@ -1,0 +1,22 @@
+{#- Dashboard: files waiting to be downloaded (running ones are in "Active downloads"). -#}
+<section class="card">
+  <h2>{{ t("dash.queue_title") }}</h2>
+  <form method="get" action="/" class="filters queue-filters">
+    {% for k, v in query.items() if k not in ("chat", "q", "q_page") %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label>{{ t("col.chat") }}
+      <select name="chat">
+        <option value="">{{ t("history.all") }}</option>
+        {% for c in queue_chats %}<option value="{{ c.chat_id }}" {% if query.get("chat") == c.chat_id|string %}selected{% endif %}>{{ chat_label(c.chat_title) or c.chat_id }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="grow">{{ t("history.filename") }}<input type="search" name="q" value="{{ query.get('q', '') }}" maxlength="200"></label>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-small btn-primary">{{ t("history.search") }}</button>
+      <a class="btn btn-small" href="/">{{ t("history.reset") }}</a>
+    </div>
+  </form>
+  <div id="queue-list" data-live-url="/partials/queue{{ '?' ~ qs_with(query) if qs_with(query) else '' }}"
+       data-live-events="job_start,job_end,queue">
+    {% include "partials/queue_list.html" %}
+  </div>
+</section>

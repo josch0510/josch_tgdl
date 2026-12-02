@@ -440,12 +440,13 @@ class Repository:
         return [dict(r) for r in rows], (total_row["n"] if total_row else 0)
 
 
-    async def search_queue(self, f: HistoryFilter, *, limit: int, offset: int
-                           ) -> tuple[list[dict[str, Any]], int]:
+    async def search_queue(self, f: HistoryFilter, *, limit: int, offset: int,
+                           waiting_only: bool = False) -> tuple[list[dict[str, Any]], int]:
         """Queued jobs in download order: running first, then the claim order
         (priority, id). Dates filter on when the job was queued."""
         where, params = _where(f, "created_at", category=False)
-        where = (where + " AND " if where else " WHERE ") + "status IN ('pending', 'running')"
+        states = "('pending')" if waiting_only else "('pending', 'running')"
+        where = (where + " AND " if where else " WHERE ") + f"status IN {states}"
         total_row = await self.db.fetchone(f"SELECT COUNT(*) AS n FROM jobs{where}", tuple(params))
         rows = await self.db.fetchall(
             f"SELECT * FROM jobs{where} ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END, "

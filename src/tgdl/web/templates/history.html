@@ -5,7 +5,6 @@
 <h1>{{ t("nav.history") }}</h1>
 <nav class="tabs">
   <a href="/history?{{ tab_qs.done }}" {% if raw.tab == "done" %}aria-current="page"{% endif %}>{{ t("history.tab_done") }}</a>
-  <a href="/history?{{ tab_qs.queue }}" {% if raw.tab == "queue" %}aria-current="page"{% endif %}>{{ t("history.tab_queue") }}{% if queued_count %} <span class="badge badge-info">{{ queued_count }}</span>{% endif %}</a>
   <a href="/history?{{ tab_qs.failed }}" {% if raw.tab == "failed" %}aria-current="page"{% endif %}>{{ t("history.tab_failed") }}{% if failed_count %} <span class="badge">{{ failed_count }}</span>{% endif %}</a>
 </nav>
 
@@ -49,11 +48,6 @@
       <button type="submit" class="btn btn-small btn-danger">{{ t("history.remove_all", n=total) }}</button>
     </form>
     </div>
-    {% elif raw.tab == "queue" and total %}
-    <form method="post" action="/history/remove-queued" class="inline" data-confirm="{{ t('history.confirm_remove_queued') }}">{{ csrf() }}
-      <input type="hidden" name="back" value="{{ back }}">
-      <button type="submit" class="btn btn-small btn-danger">{{ t("history.remove_all_waiting") }}</button>
-    </form>
     {% elif raw.tab == "done" %}
     <form method="post" action="/history/redownload-missing" class="inline" data-confirm="{{ t('history.confirm_missing') }}">{{ csrf() }}
       <input type="hidden" name="back" value="{{ back }}">
@@ -64,34 +58,6 @@
 
   {% if not rows %}
   <p class="muted">{{ t("history.empty") }}</p>
-  {% elif raw.tab == "queue" %}
-  <table class="table">
-    <thead><tr><th class="num pos">#</th><th>{{ t("col.chat") }}</th><th>{{ t("col.file") }}</th><th class="num">{{ t("col.size") }}</th><th>{{ t("history.queue_info") }}</th><th>{{ t("col.status") }}</th><th>{{ t("history.queued_at") }}</th><th></th></tr></thead>
-    <tbody>
-    {% for r in rows %}
-      <tr>
-        <td class="num pos">{{ r.position }}</td>
-        <td>{{ chat_label(r.chat_title) or r.chat_id }}<br><span class="muted small mono">#{{ r.message_id }}</span></td>
-        <td class="filename" title="{{ r.file_name }}">{{ r.file_name or "-" }}<br><span class="muted small">{{ t("kind." ~ r.media_kind) }}</span></td>
-        <td class="num">{{ r.file_size | size }}</td>
-        <td class="small">{% if r.level != "normal" %}<span class="prio prio-{{ r.level }}">{{ t("priority." ~ r.level) }}</span> · {% endif %}{{ t_or("history.source_" ~ r.source, r.source) }}</td>
-        <td class="small nowrap-cell">
-          {% if r.status == "running" %}<span class="status-run">{{ t("history.state_running") }}{% if r.percent is not none %} {{ r.percent }}%{% endif %}</span>
-          {% elif r.not_before and r.last_error %}{{ t("history.state_retry", time=local_dt(r.not_before, "%H:%M:%S")) }}<br><span class="muted mono">{{ r.last_error }}</span>
-          {% else %}{{ t("history.state_waiting") }}{% endif %}
-        </td>
-        <td class="nowrap-cell small">{{ local_dt(r.created_at) }}</td>
-        <td>
-          <form method="post" action="/history/remove/{{ r.id }}" class="inline"
-                {% if r.status == "running" %}data-confirm="{{ t('history.confirm_remove_running', file=r.file_name or '') }}"{% endif %}>{{ csrf() }}
-            <input type="hidden" name="back" value="{{ back }}">
-            <button type="submit" class="btn btn-small btn-danger">{{ t("common.remove") }}</button>
-          </form>
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
   {% elif raw.tab == "done" %}
   <table class="table">
     <thead><tr><th>{{ t("history.downloaded_at") }}</th><th>{{ t("col.chat") }}</th><th>{{ t("col.type") }}</th><th>{{ t("col.file") }}</th><th class="num">{{ t("col.size") }}</th><th>{{ t("history.message_date") }}</th><th></th></tr></thead>

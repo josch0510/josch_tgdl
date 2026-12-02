@@ -380,7 +380,6 @@
   "priority.high": "High",
   "priority.normal": "Normal",
   "priority.low": "Low",
-  "history.tab_queue": "Queued",
   "history.queue_info": "Priority / source",
   "history.queued_at": "Queued at",
   "history.state_running": "Downloading",
@@ -399,5 +398,8 @@
   "flash.job_removed": "Removed.",
   "flash.jobs_removed": "{n} item(s) removed.",
   "flash.job_busy": "That file is just starting; try again in a moment.",
-  "flash.job_not_queued": "That file is no longer in the queue."
+  "flash.job_not_queued": "That file is no longer in the queue.",
+  "dash.queue_title": "Queued",
+  "dash.queue_waiting": "{n} file(s) waiting",
+  "dash.queue_empty": "No files waiting."
 }

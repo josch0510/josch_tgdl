@@ -1,4 +1,7 @@
-{% from "_macros.html" import flood_banner, pager_nav %}
+{% from "_macros.html" import flood_banner, pager_nav, csrf with context %}
+{#- Two independently refreshed regions (the queue list sits between them on the page). -#}
+<div id="live-top" data-live-url="/partials/dashboard{{ '?' ~ qs_with(query) if qs_with(query) else '' }}" data-live-select="#live-top"
+     data-live-events="progress,job_start,job_end,queue,flood,pool,backfill,monitors">
 {{ flood_banner(d.floods, t) }}
 <section class="stats">
   <div class="stat"><div class="stat-label">{{ t("dash.today_files") }}</div><div class="stat-value">{{ d.today_count }}</div></div>
@@ -14,7 +17,7 @@
   {% set paused = d.pool.flood.active %}
   {% if d.pool.active %}
   <table class="table">
-    <thead><tr><th>{{ t("col.chat") }}</th><th>{{ t("col.file") }}</th><th>{{ t("col.progress") }}</th><th>{{ t("col.speed") }}</th><th>{{ t("col.eta") }}</th></tr></thead>
+    <thead><tr><th>{{ t("col.chat") }}</th><th>{{ t("col.file") }}</th><th>{{ t("col.progress") }}</th><th>{{ t("col.speed") }}</th><th>{{ t("col.eta") }}</th><th></th></tr></thead>
     <tbody>
     {% for a in d.pool.active %}
       <tr>
@@ -26,6 +29,13 @@
         </td>
         <td>{{ (a.speed | size) ~ "/s" if a.speed else "-" }}</td>
         <td>{{ a.eta | duration if a.eta is not none else "-" }}</td>
+        <td>
+          <form method="post" action="/history/remove/{{ a.job_id }}" class="inline"
+                data-confirm="{{ t('history.confirm_remove_running', file=a.file_name) }}">{{ csrf() }}
+            <input type="hidden" name="back" value="{{ dash_back }}">
+            <button type="submit" class="btn btn-small btn-danger">{{ t("common.remove") }}</button>
+          </form>
+        </td>
       </tr>
     {% endfor %}
     </tbody>
@@ -33,7 +43,7 @@
       <tr class="total-row">
         <td colspan="3">{{ t("dash.total_speed", n=d.pool.active | length) }}</td>
         <td>{{ (d.total_speed | size) ~ "/s" if d.total_speed else "-" }}</td>
-        <td></td>
+        <td></td><td></td>
       </tr>
     </tfoot>
   </table>
@@ -55,7 +65,11 @@
   </ul>
 </section>
 {% endif %}
+</div>
 
+{% if include_queue %}{% include "partials/queue_section.html" %}{% endif %}
+
+<div id="live-chats" data-live-url="/partials/dashboard{{ '?' ~ qs_with(query) if qs_with(query) else '' }}" data-live-select="#live-chats" data-live-events="job_end">
 <section class="card">
   <h2>{{ t("dash.per_chat") }}</h2>
   {% if d.per_chat %}
@@ -72,3 +86,4 @@
   <p class="muted">{{ t("dash.no_downloads") }}</p>
   {% endif %}
 </section>
+</div>

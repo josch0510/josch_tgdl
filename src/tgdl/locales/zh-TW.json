@@ -380,7 +380,6 @@
   "priority.high": "高",
   "priority.normal": "一般",
   "priority.low": "低",
-  "history.tab_queue": "佇列中",
   "history.queue_info": "優先 / 來源",
   "history.queued_at": "排入時間",
   "history.state_running": "下載中",
@@ -399,5 +398,8 @@
   "flash.job_removed": "已移除。",
   "flash.jobs_removed": "已移除 {n} 筆。",
   "flash.job_busy": "該檔案正要開始下載，請稍後再試。",
-  "flash.job_not_queued": "該檔案已不在佇列中。"
+  "flash.job_not_queued": "該檔案已不在佇列中。",
+  "dash.queue_title": "佇列中",
+  "dash.queue_waiting": "{n} 個檔案等待中",
+  "dash.queue_empty": "沒有等待中的檔案。"
 }

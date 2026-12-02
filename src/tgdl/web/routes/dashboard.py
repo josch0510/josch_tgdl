@@ -12,8 +12,10 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response, StreamingResponse
 
+from ...core.priority import level_of
+from ...storage.repo import HistoryFilter
 from ..common import core, render, require_session
-from ..pagination import Pager, get_pager
+from ..pagination import Pager, get_pager, qs_with
 from ..security import SESSION_COOKIE, Session, SessionManager
 
 if TYPE_CHECKING:
@@ -58,17 +60,54 @@ async def dashboard_data(app: "App", pager: Pager) -> dict[str, Any]:
     }
 
 
+def dashboard_back(request: Request) -> str:
+    """The dashboard URL with the current list state (used by remove forms;
+    partial requests carry the same query as the page)."""
+    qs = qs_with(request.query_params, drop=("ok", "err", "n"))
+    return "/" + ("?" + qs if qs else "")
+
+
+async def queue_data(request: Request) -> dict[str, Any]:
+    """Waiting files in download order, filtered by chat / filename."""
+    app = core(request)
+    qp = request.query_params
+    try:
+        chat_id = int(qp["chat"]) if qp.get("chat") else None
+    except ValueError:
+        chat_id = None
+    f = HistoryFilter(chat_id=chat_id, query=qp.get("q", "")[:200].strip())
+    qpager = get_pager(request, "dashqueue", "q_")
+    rows, total = await app.repo.search_queue(f, limit=qpager.per_page, offset=qpager.offset,
+                                              waiting_only=True)
+    qpager.set_total(total)
+    if not rows and total:
+        rows, _ = await app.repo.search_queue(f, limit=qpager.per_page, offset=qpager.offset,
+                                              waiting_only=True)
+    for i, r in enumerate(rows):
+        r["position"] = qpager.offset + i + 1
+        r["level"] = level_of((app.monitors.monitors.get(r["chat_id"]) or {}).get("priority"))
+    return {"queue_rows": rows, "qpager": qpager, "dash_back": dashboard_back(request)}
+
+
 @router.get("/")
 async def dashboard(request: Request, _s: Session = Depends(require_session)) -> Response:
+    app = core(request)
     pager = get_pager(request, "perchat", "c_")
-    return render(request, "dashboard.html", d=await dashboard_data(core(request), pager), pager=pager)
+    return render(request, "dashboard.html", d=await dashboard_data(app, pager), pager=pager,
+                  queue_chats=await app.repo.history_chats(), **await queue_data(request))
 
 
 @router.get("/partials/dashboard")
 async def dashboard_partial(request: Request, _s: Session = Depends(require_session)) -> Response:
     pager = get_pager(request, "perchat", "c_")
     return render(request, "partials/dashboard_live.html", d=await dashboard_data(core(request), pager),
-                  pager=pager, query=dict(request.query_params))
+                  pager=pager, query=dict(request.query_params), dash_back=dashboard_back(request))
+
+
+@router.get("/partials/queue")
+async def queue_partial(request: Request, _s: Session = Depends(require_session)) -> Response:
+    return render(request, "partials/queue_list.html", query=dict(request.query_params),
+                  **await queue_data(request))
 
 
 @router.get("/partials/flood")

@@ -130,3 +130,4 @@ td.preview { max-width: 380px; white-space: pre-wrap; word-break: break-word; fo
 .badge-info { background: var(--bg); color: var(--primary); border: 1px solid var(--border); }
 .status-run { color: var(--primary); font-weight: 600; }
 .table th.pos, .table td.pos { min-width: 0; width: 3em; color: var(--muted); }
+.queue-filters { margin-bottom: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
