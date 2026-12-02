@@ -104,6 +104,8 @@ class WorkerPool:
         self.bus = bus
         self.fetcher = MessageFetcher(client)
         self.active: dict[int, ActiveDownload] = {}
+        self._job_tasks: dict[int, asyncio.Task[None]] = {}
+        self._cancel_requests: set[int] = set()
         self._tasks: dict[int, asyncio.Task[None]] = {}
         self._retire: set[int] = set()
         self._next_id = 1
@@ -156,6 +158,27 @@ class WorkerPool:
             "flood": self.gate.status(),
         }
 
+    def cancel_job(self, job_id: int) -> asyncio.Task[None] | None:
+        """Stop a running download because the user removed it. Returns the
+        task to await, or None if the job is not running here."""
+        task = self._job_tasks.get(job_id)
+        if task is None or task.done():
+            return None
+        self._cancel_requests.add(job_id)
+        task.cancel()
+        return task
+
+    async def _finish_removal(self, job_id: int) -> None:
+        try:
+            latest = await self.repo.get_job(job_id)
+            if latest is not None:
+                await self.pipeline.discard_part(latest)   # removed: never resumed
+            await self.repo.set_job_status(job_id, "cancelled", error="removed")
+            log_event(log, logging.INFO, "download_removed", "removed by the user while downloading",
+                      chat=(latest or {}).get("chat_id"), msg_id=(latest or {}).get("message_id"))
+        finally:
+            self._cancel_requests.discard(job_id)
+
     def _resume(self) -> bool:
         return bool(self.settings.get("resume_downloads"))
 
@@ -170,15 +193,26 @@ class WorkerPool:
                 job = await self.queue.next_job(lambda: self._should_stop(wid))
                 if job is None:
                     break
+                # Each job runs in its own task so that one download can be
+                # cancelled (removed from the queue) without stopping the worker.
+                child = asyncio.create_task(self._run(wid, job), name=f"job-{job['id']}")
+                self._job_tasks[job["id"]] = child
                 try:
-                    await self._run(wid, job)
+                    await child
                 except asyncio.CancelledError:
-                    raise
+                    task = asyncio.current_task()
+                    if task is not None and task.cancelling():   # the worker itself is stopping
+                        child.cancel()
+                        await asyncio.gather(child, return_exceptions=True)
+                        raise
+                    # otherwise only this job was removed: continue with the next one
                 except Exception as exc:  # noqa: BLE001 - a worker must never die
                     log_event(log, logging.ERROR, "worker_error", repr(exc),
                               chat=job.get("chat_id"), msg_id=job.get("message_id"),
                               reason=type(exc).__name__)
                     await asyncio.sleep(1)
+                finally:
+                    self._job_tasks.pop(job["id"], None)
         finally:
             self._tasks.pop(wid, None)
             self._retire.discard(wid)
@@ -217,8 +251,12 @@ class WorkerPool:
             await self.repo.release_job(jid, keep_part=self._resume())
             self.gate.trigger(getattr(exc, "seconds", 60), chat=chat_id, msg_id=msg_id)
         except asyncio.CancelledError:
-            outcome = "requeued"
-            await asyncio.shield(self.repo.release_job(jid, keep_part=self._resume()))
+            if jid in self._cancel_requests:          # removed by the user
+                outcome = "removed"
+                await asyncio.shield(self._finish_removal(jid))
+            else:                                     # shutdown: back to the queue
+                outcome = "requeued"
+                await asyncio.shield(self.repo.release_job(jid, keep_part=self._resume()))
             raise
         except Exception as exc:  # noqa: BLE001 - classified below
             reason = type(exc).__name__

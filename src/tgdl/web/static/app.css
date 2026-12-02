@@ -127,3 +127,6 @@ td.preview { max-width: 380px; white-space: pre-wrap; word-break: break-word; fo
 .prio { font-weight: 600; }
 .prio-high { color: var(--err); }
 .prio-low { color: var(--muted); }
+.badge-info { background: var(--bg); color: var(--primary); border: 1px solid var(--border); }
+.status-run { color: var(--primary); font-weight: 600; }
+.table th.pos, .table td.pos { min-width: 0; width: 3em; color: var(--muted); }

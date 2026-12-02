@@ -440,6 +440,63 @@ class Repository:
         return [dict(r) for r in rows], (total_row["n"] if total_row else 0)
 
 
+    async def search_queue(self, f: HistoryFilter, *, limit: int, offset: int
+                           ) -> tuple[list[dict[str, Any]], int]:
+        """Queued jobs in download order: running first, then the claim order
+        (priority, id). Dates filter on when the job was queued."""
+        where, params = _where(f, "created_at", category=False)
+        where = (where + " AND " if where else " WHERE ") + "status IN ('pending', 'running')"
+        total_row = await self.db.fetchone(f"SELECT COUNT(*) AS n FROM jobs{where}", tuple(params))
+        rows = await self.db.fetchall(
+            f"SELECT * FROM jobs{where} ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END, "
+            "priority, id LIMIT ? OFFSET ?", (*params, limit, offset))
+        return [dict(r) for r in rows], (total_row["n"] if total_row else 0)
+
+    async def remove_pending_job(self, job_id: int) -> tuple[str, str | None]:
+        """Remove a waiting job from the queue. Returns (result, part_path):
+        result is 'removed', 'running' (must be cancelled by the worker) or
+        'not_queued'."""
+        async with self.db.transaction() as conn:
+            rows = await conn.execute_fetchall("SELECT status, part_path FROM jobs WHERE id = ?", (job_id,))
+            if not rows:
+                return "not_queued", None
+            status, part = rows[0][0], rows[0][1]
+            if status == "running":
+                return "running", None
+            if status != "pending":
+                return "not_queued", None
+            await conn.execute(
+                "UPDATE jobs SET status = 'cancelled', last_error = 'removed', part_path = NULL, "
+                "updated_at = ? WHERE id = ?", (iso(), job_id))
+            return "removed", part
+
+    async def remove_pending_matching(self, f: HistoryFilter) -> tuple[int, list[str]]:
+        """Remove every waiting job matching the filter (running ones stay).
+        Returns (count, .part paths to delete)."""
+        where, params = _where(f, "created_at", category=False)
+        where = (where + " AND " if where else " WHERE ") + "status = 'pending'"
+        async with self.db.transaction() as conn:
+            parts = [r[0] for r in await conn.execute_fetchall(
+                f"SELECT part_path FROM jobs{where} AND part_path IS NOT NULL", tuple(params))]
+            cur = await conn.execute(
+                f"UPDATE jobs SET status = 'cancelled', last_error = 'removed', part_path = NULL, "
+                f"updated_at = ?{where}", (iso(), *params))
+            return cur.rowcount, parts
+
+    async def remove_failed_job(self, job_id: int) -> bool:
+        row = await self.db.execute_returning(
+            "UPDATE jobs SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'failed' "
+            "RETURNING id", (iso(), job_id))
+        return row is not None
+
+    async def remove_failed_matching(self, f: HistoryFilter) -> int:
+        where, params = _where(f, "updated_at", category=False)
+        where = (where + " AND " if where else " WHERE ") + "status = 'failed'"
+        async with self.db.transaction() as conn:
+            cur = await conn.execute(
+                f"UPDATE jobs SET status = 'cancelled', updated_at = ?{where}", (iso(), *params))
+            return cur.rowcount
+
     async def history_chats(self) -> list[dict[str, Any]]:
         rows = await self.db.fetchall(
             "SELECT chat_id, MAX(chat_title) AS chat_title FROM ("
