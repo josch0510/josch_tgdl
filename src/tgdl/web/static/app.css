@@ -124,3 +124,6 @@ a.btn { text-decoration: none; display: inline-block; }
 .chip-remove:hover { color: var(--err); }
 .picker-results { max-height: 24rem; overflow-y: auto; }
 td.preview { max-width: 380px; white-space: pre-wrap; word-break: break-word; font-size: .88rem; }
+.prio { font-weight: 600; }
+.prio-high { color: var(--err); }
+.prio-low { color: var(--muted); }

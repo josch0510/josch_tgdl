@@ -60,6 +60,8 @@
   <dt>{{ t("settings.prefix") }}</dt>
   <dd>{% if v.prefix %}<code>{{ v.prefix }}</code>{% else %}<span class="muted">{{ t("monitor.none") }}</span>{% endif %}
       {% if v.prefix_custom %}<span class="tag">{{ t("monitor.custom") }}</span>{% endif %}</dd>
+  <dt>{{ t("monitor.priority") }}</dt>
+  <dd>{% if v.priority != "normal" %}<span class="prio prio-{{ v.priority }}">{{ t("priority." ~ v.priority) }}</span>{% else %}{{ t("priority.normal") }}{% endif %}</dd>
   <dt>{{ t("settings.direction") }}</dt>
   <dd>{{ t("direction." ~ v.direction) }}{% if v.direction_custom %} <span class="tag">{{ t("monitor.custom") }}</span>{% endif %}</dd>
   <dt>{{ t("monitor.filters_short") }}</dt>

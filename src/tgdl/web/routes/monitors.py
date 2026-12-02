@@ -12,6 +12,7 @@ from fastapi.responses import Response
 
 from ...core.categories import MEDIA_KINDS
 from ...core.filters import DIRECTIONS
+from ...core.priority import DEFAULT_LEVEL, LEVELS, level_of
 from ...core.paths import PathNotAllowed, TemplateError, resolve_allowed, validate_prefix_template
 from ...downloader.flood import FLOOD_ERRORS
 from ...storage.db import parse_iso
@@ -126,7 +127,7 @@ async def delete_monitor(request: Request, chat_id: int,
 def _settings_ctx(request: Request, m: dict[str, Any], values: dict[str, Any],
                   error: str | None = None, back: str = "/monitors") -> dict[str, Any]:
     app = core(request)
-    return {"m": m, "v": values, "error": error, "kinds": MEDIA_KINDS, "back": back,
+    return {"m": m, "v": values, "error": error, "kinds": MEDIA_KINDS, "back": back, "levels": LEVELS,
             "defaults": app.settings.all(), "allowed_dirs": app.cfg.allowed_base_dirs}
 
 
@@ -143,6 +144,7 @@ def _values_from_monitor(m: dict[str, Any], defaults: dict[str, Any]) -> dict[st
         "max_mb": "" if m["max_size"] is None else f"{m['max_size'] / MB:g}",
         "keyword": m["keyword"] or "",
         "direction": m.get("direction") or "",   # "" = global default
+        "priority": level_of(m.get("priority")),
     }
 
 
@@ -182,6 +184,7 @@ async def monitor_settings_save(request: Request, chat_id: int,
         "max_mb": str(form.get("max_mb", "")),
         "keyword": str(form.get("keyword", "")).strip()[:MAX_KEYWORD],
         "direction": str(form.get("direction", "")),
+        "priority": str(form.get("priority", DEFAULT_LEVEL)),
     }
 
     back = _back(form)
@@ -213,12 +216,16 @@ async def monitor_settings_save(request: Request, chat_id: int,
     if media_types is not None and not media_types:
         return fail("monitor.no_types")
 
-    if values["direction"] not in ("", *DIRECTIONS):
+    if values["direction"] not in ("", *DIRECTIONS) or values["priority"] not in LEVELS:
         return fail("settings.invalid")
     changes = {"media_types": media_types, "download_dir": download_dir,
                "filename_prefix": prefix, "min_size": min_size, "max_size": max_size,
-               "keyword": values["keyword"] or None, "direction": values["direction"] or None}
+               "keyword": values["keyword"] or None, "direction": values["direction"] or None,
+               "priority": None if values["priority"] == DEFAULT_LEVEL else values["priority"]}
     await app.repo.update_monitor(chat_id, **changes)
+    if changes["priority"] != m.get("priority"):
+        await app.repo.reprioritize_pending(chat_id)   # queued files follow the new priority
+        await app.queue.notify()
     await app.monitors.reload(chat_id)
     diff = {k: v for k, v in changes.items() if m.get(k) != v}
     audit_web(request, "monitor_settings", f"chat={chat_id} changes={diff}")

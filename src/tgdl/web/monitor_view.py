@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.categories import MEDIA_KINDS
 from ..core.paths import PathNotAllowed
+from ..core.priority import level_of
 
 if TYPE_CHECKING:
     from ..app import App
@@ -28,6 +29,7 @@ class MonitorView:
     min_size: int | None
     max_size: int | None
     keyword: str | None
+    priority: str = "normal"
     direction: str = "all"        # effective
     direction_custom: bool = False
 
@@ -55,6 +57,7 @@ def describe(app: "App", m: dict[str, Any]) -> MonitorView:
         download_dir=directory, dir_custom=bool(m.get("download_dir")), dir_error=dir_error,
         prefix=prefix, prefix_custom=m["filename_prefix"] is not None,
         min_size=m.get("min_size"), max_size=m.get("max_size"), keyword=m.get("keyword") or None,
+        priority=level_of(m.get("priority")),
         direction="all" if m.get("chat_type") == "saved"
         else (m.get("direction") or defaults["default_direction"]),
         direction_custom=bool(m.get("direction")) and m.get("chat_type") != "saved",

@@ -374,5 +374,10 @@
   "flash.forward_disabled": "已停用規則。",
   "flash.forward_removed": "已刪除規則。",
   "flash.forward_paused": "已暫停所有轉發。",
-  "flash.forward_resumed": "已恢復轉發。"
+  "flash.forward_resumed": "已恢復轉發。",
+  "monitor.priority": "下載優先順序",
+  "monitor.priority_hint": "高優先對話的排隊檔案會先下載（含歷史回補），低優先的最後下載。已在下載中的檔案不會被中斷。",
+  "priority.high": "高",
+  "priority.normal": "一般",
+  "priority.low": "低"
 }

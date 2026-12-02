@@ -11,6 +11,7 @@ from ..config import AppConfig
 from ..core.categories import classify
 from ..core.filters import ChatRules, filter_reason
 from ..core.media import MediaInfo, extract_media
+from ..core.priority import job_priority
 from ..core.paths import PathContext, PathNotAllowed, render_path, resolve_allowed
 from ..logging_setup import log_event
 from ..settings import SettingsService
@@ -46,7 +47,8 @@ class Pipeline:
             chat_id=chat_id, chat_title=chat_title, message_id=message.id,
             grouped_id=getattr(message, "grouped_id", None), media_unique_id=info.unique_id,
             media_kind=info.kind, file_name=info.file_name, file_size=info.file_size,
-            message_date=date, source=source, priority=10 if source == "backfill" else 0,
+            message_date=date, source=source,
+            priority=job_priority((monitor or {}).get("priority"), source),
         ))
         level = logging.INFO if job_id else logging.DEBUG
         log_event(log, level, "enqueue" if job_id else "skip", f"file={info.file_name}",

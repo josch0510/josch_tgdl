@@ -12,15 +12,21 @@ import aiosqlite
 
 from ..config import ensure_private_file
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 
-# Upgrades for existing databases: (version reached, [(table, column, type)]).
-# Columns are added only if missing, so a partial upgrade can be re-run.
-MIGRATIONS: list[tuple[int, list[tuple[str, str, str]]]] = [
-    (2, [("admin", "username", "TEXT")]),        # web login needs a username
-    (3, [("monitors", "direction", "TEXT")]),    # received-only option
-    (4, []),                                     # forwarding tables (created by schema.sql)
+# Upgrades for existing databases:
+#   (version reached, [(table, column, type)], [data statements]).
+# Columns are added only if missing; data statements run once, when the
+# database is below that version.
+MIGRATIONS: list[tuple[int, list[tuple[str, str, str]], list[str]]] = [
+    (2, [("admin", "username", "TEXT")], []),        # web login needs a username
+    (3, [("monitors", "direction", "TEXT")], []),    # received-only option
+    (4, [], []),                                     # forwarding tables (created by schema.sql)
+    (5, [("monitors", "priority", "TEXT")],          # per-chat download priority
+     # queued jobs used live=0 / backfill=10; they belong to "normal" chats now
+     ["UPDATE jobs SET priority = priority + 100 WHERE status IN ('pending', 'running') "
+      "AND priority < 100"]),
 ]
 
 
@@ -81,14 +87,25 @@ class Database:
             # fresh database: schema.sql is always the latest version
             await self.conn.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
         else:
-            for target, columns in MIGRATIONS:
+            for target, columns, statements in MIGRATIONS:
                 if version < target:
                     for table, column, ctype in columns:
                         await self._add_column(table, column, ctype)
+                    for sql in statements:
+                        if await self._tables_exist(sql):
+                            await self.conn.execute(sql)
             # tables introduced after the database was created
             await self.conn.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
         if version < SCHEMA_VERSION:
             await self.conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+    async def _tables_exist(self, sql: str) -> bool:
+        """Data statements only touch tables that exist (very old databases)."""
+        table = sql.split()[1] if sql.upper().startswith("UPDATE") else None
+        if table is None:
+            return True
+        rows = await self.conn.execute_fetchall(f"PRAGMA table_info({table})")
+        return bool(rows)
 
     async def _add_column(self, table: str, column: str, ctype: str) -> None:
         rows = await self.conn.execute_fetchall(f"PRAGMA table_info({table})")

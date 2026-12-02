@@ -1,4 +1,4 @@
--- tgdl schema v4. All timestamps are UTC ISO-8601 strings.
+-- tgdl schema v5. All timestamps are UTC ISO-8601 strings.
 
 CREATE TABLE IF NOT EXISTS settings (
   key         TEXT PRIMARY KEY,
@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS monitors (
   max_size        INTEGER,
   keyword         TEXT,
   direction       TEXT,                -- all / incoming; NULL = global default
+  priority        TEXT,                -- high / normal / low; NULL = normal
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL
 );
@@ -59,7 +60,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   source          TEXT NOT NULL,       -- live / backfill / retry / redownload / manual
   status          TEXT NOT NULL,       -- pending / running / done / failed / skipped / cancelled
   attempts        INTEGER NOT NULL DEFAULT 0,
-  priority        INTEGER NOT NULL DEFAULT 0, -- lower first: live=0, backfill=10
+  priority        INTEGER NOT NULL DEFAULT 100, -- lower first, see core/priority.py
   not_before      TEXT,                -- retry backoff: not claimable before this
   part_path       TEXT,                -- .part file being written (crash cleanup)
   last_error      TEXT,

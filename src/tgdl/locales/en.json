@@ -374,5 +374,10 @@
   "flash.forward_disabled": "Rule disabled.",
   "flash.forward_removed": "Rule deleted.",
   "flash.forward_paused": "All forwarding paused.",
-  "flash.forward_resumed": "Forwarding resumed."
+  "flash.forward_resumed": "Forwarding resumed.",
+  "monitor.priority": "Download priority",
+  "monitor.priority_hint": "Queued files of high-priority chats are downloaded first (backfill included), low-priority chats last. Downloads already running are not interrupted.",
+  "priority.high": "High",
+  "priority.normal": "Normal",
+  "priority.low": "Low"
 }

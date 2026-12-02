@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from ..core.priority import priority_sql
 from .db import Database, iso, parse_iso
 
 ACTIVE_STATUSES = ("pending", "running")
@@ -29,7 +30,7 @@ class NewJob:
     file_size: int | None
     message_date: datetime
     source: str = "live"
-    priority: int = 0
+    priority: int = 100       # see core/priority.py
 
 
 # ---------------------------------------------------------------- history
@@ -179,7 +180,7 @@ class Repository:
 
     async def update_monitor(self, chat_id: int, **fields: Any) -> None:
         allowed = {"chat_title", "enabled", "media_types", "download_dir", "filename_prefix",
-                   "min_size", "max_size", "keyword", "direction"}
+                   "min_size", "max_size", "keyword", "direction", "priority"}
         bad = set(fields) - allowed
         if bad:
             raise ValueError(f"Unknown monitor fields: {bad}")
@@ -194,6 +195,14 @@ class Repository:
         values.update(chat_id=chat_id, updated_at=iso())
         await self.db.execute(
             f"UPDATE monitors SET {cols}, updated_at = :updated_at WHERE chat_id = :chat_id", values)
+
+    async def reprioritize_pending(self, chat_id: int) -> int:
+        """Re-apply the chat's current priority to its queued jobs."""
+        async with self.db.transaction() as conn:
+            cur = await conn.execute(
+                f"UPDATE jobs SET priority = {priority_sql()} WHERE chat_id = ? AND status = 'pending'",
+                (chat_id,))
+            return cur.rowcount
 
     async def delete_monitor(self, chat_id: int) -> None:
         await self.db.execute("DELETE FROM monitors WHERE chat_id = ?", (chat_id,))
@@ -453,7 +462,8 @@ class Repository:
         try:
             await self.db.execute(
                 "UPDATE jobs SET status = 'pending', attempts = 0, not_before = NULL, last_error = NULL, "
-                "source = 'retry', priority = 0, updated_at = ? WHERE id = ? AND status = 'failed'",
+                f"source = 'retry', priority = {priority_sql()}, updated_at = ? "
+                "WHERE id = ? AND status = 'failed'",
                 (iso(), job_id))
         except sqlite3.IntegrityError:
             await self.set_job_status(job_id, "skipped", error="queued_message")
@@ -490,7 +500,8 @@ class Repository:
                 cur = await conn.execute(
                     "INSERT INTO jobs(chat_id, chat_title, message_id, grouped_id, media_unique_id, "
                     "media_kind, file_name, file_size, message_date, source, status, attempts, priority, "
-                    "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?, 'redownload', 'pending', 0, 0, ?, ?)",
+                    "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?, 'redownload', 'pending', 0, "
+                    f"{priority_sql(chat_col=str(int(d['chat_id'])), source_col=repr('redownload'))}, ?, ?)",
                     (d["chat_id"], d["chat_title"], d["message_id"], d["grouped_id"], d["media_unique_id"],
                      d["media_kind"], d["file_name"], d["file_size"], d["message_date"], now, now))
             except sqlite3.IntegrityError:

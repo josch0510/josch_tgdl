@@ -178,8 +178,11 @@ stored only after the rename.
 
 ## Behaviour details
 
-- **Queue** is stored in SQLite and survives restarts. Live messages are
-  downloaded before backfill jobs. The same message or the same file is never
+- **Queue** is stored in SQLite and survives restarts. Each chat has a
+  *download priority* (High / Normal / Low, in its settings): all queued files of
+  high-priority chats (backfill included) go first, low-priority ones last; within
+  a level live messages go before backfill. Changing the priority re-orders the
+  chat's queued files at once; running downloads are not interrupted. The same message or the same file is never
   queued twice.
 - **Dedup**: skipped if the message *or* the same Telegram file (photo/document
   id) was already downloaded, in any chat.
@@ -426,7 +429,7 @@ ssh -N -L 8080:127.0.0.1:8080 您的帳號@debian主機
 
 ### 運作細節
 
-- 佇列存在 SQLite，重新啟動後會繼續；即時訊息優先於歷史回補；同一則訊息或同一個檔案不會重複加入佇列
+- 佇列存在 SQLite，重新啟動後會繼續。每個對話可設定「下載優先順序」（高／一般／低）：高優先對話的排隊檔案（含歷史回補）最先下載，低優先最後；同一順序中即時訊息優先於歷史回補。調整後該對話已排隊的檔案會立即重新排序，進行中的下載不會被中斷；同一則訊息或同一個檔案不會重複加入佇列
 - 遇到 FloodWait 時，進行中的下載會先完成，之後暫停到 Telegram 要求的時間結束
 - 網路或伺服器錯誤會在 5、10、20 秒後重試，三次都失敗就標記為失敗，可到「下載紀錄」重試
 - **私人對話與機器人**：可以和群組一樣加入監控。預設收到和自己傳送的媒體都會下載；把「下載方向」設為「只下載收到的」（可在設定頁設為全域預設，或在個別對話設定），就會略過自己帳號傳送的媒體。「我的收藏」一律全部下載。已刪除的帳號不會列出。「加入對話」可依類型篩選，也可用 @帳號 搜尋

@@ -34,6 +34,14 @@
   </fieldset>
 
   <fieldset>
+    <legend>{{ t("monitor.priority") }}</legend>
+    <div class="checks">
+    {% for l in levels %}<label class="check"><input type="radio" name="priority" value="{{ l }}" {% if v.priority == l %}checked{% endif %}> {{ t("priority." ~ l) }}</label>{% endfor %}
+    </div>
+    <span class="hint">{{ t("monitor.priority_hint") }}</span>
+  </fieldset>
+
+  <fieldset>
     <legend>{{ t("settings.direction") }}</legend>
     {% if m.chat_type == "saved" %}
     <p class="hint">{{ t("monitor.direction_saved") }}</p>

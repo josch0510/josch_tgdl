@@ -77,6 +77,7 @@ def test_every_template_key_is_translated() -> None:
         "flood.scope": ("download", "api", "forward"), "lang": SUPPORTED,
         "backfill.status": ("running", "done", "failed", "cancelled"),
         "direction": ("all", "incoming"),
+        "priority": ("high", "normal", "low"),
         "forward.status": ("pending", "running", "done", "failed"),
         "forward.mode": ("forward", "hide_sender"),
         "forward.kw": ("any", "all"),

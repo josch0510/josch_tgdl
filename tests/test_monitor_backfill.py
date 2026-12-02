@@ -79,7 +79,8 @@ async def test_backfill_enqueues_range_and_survives_flood(app) -> None:
     await wait_until(lambda: task_id not in app.backfill._tasks)
     rows = await app.repo.db.fetchall("SELECT message_id, source, priority FROM jobs ORDER BY message_id")
     assert [r[0] for r in rows] == list(range(10, 21))
-    assert all(r[1] == "backfill" and r[2] == 10 for r in rows)
+    from tgdl.core.priority import job_priority
+    assert all(r[1] == "backfill" and r[2] == job_priority("normal", "backfill") for r in rows)
     bf = (await app.repo.list_backfills())[0]
     assert bf["status"] == "done" and bf["enqueued"] == 11
     assert app.api_gate.total_triggers == 1
