@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 router = APIRouter()
 
 SSE_PING_SECONDS = 15
+QUEUE_PAGE_SIZE = 10      # dashboard queue: fixed page size
 SSE_RECHECK_SESSION_SECONDS = 60
 # Event types the browser cares about (others stay server-side).
 SSE_TYPES = {"progress", "job_start", "job_end", "queue", "flood", "pool", "backfill", "monitors",
@@ -76,7 +77,7 @@ async def queue_data(request: Request) -> dict[str, Any]:
     except ValueError:
         chat_id = None
     f = HistoryFilter(chat_id=chat_id, query=qp.get("q", "")[:200].strip())
-    qpager = get_pager(request, "dashqueue", "q_")
+    qpager = get_pager(request, "dashqueue", "q_", choices=(QUEUE_PAGE_SIZE,))
     rows, total = await app.repo.search_queue(f, limit=qpager.per_page, offset=qpager.offset,
                                               waiting_only=True)
     qpager.set_total(total)

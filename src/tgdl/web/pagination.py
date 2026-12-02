@@ -28,6 +28,7 @@ class Pager:
     prefix: str = ""         # query parameter prefix, e.g. "m_"
     total: int = 0
     explicit_per: bool = False
+    allowed: tuple[int, ...] = PER_PAGE_CHOICES
 
     @property
     def page_param(self) -> str:
@@ -55,7 +56,7 @@ class Pager:
 
     @property
     def choices(self) -> tuple[int, ...]:
-        return PER_PAGE_CHOICES
+        return self.allowed
 
     def set_total(self, total: int) -> "Pager":
         """Record the total and clamp the page (e.g. after items were removed)."""
@@ -88,16 +89,20 @@ def _int(value: str | None) -> int | None:
         return None
 
 
-def get_pager(request: Request, key: str, prefix: str = "") -> Pager:
+def get_pager(request: Request, key: str, prefix: str = "", *,
+              choices: tuple[int, ...] = PER_PAGE_CHOICES, default: int = DEFAULT_PER_PAGE) -> Pager:
+    """A list's pager. ``choices`` limits the rows-per-page options (a single
+    choice means a fixed page size, and no selector is shown)."""
     qp = request.query_params
     per = _int(qp.get(f"{prefix}per"))
-    explicit = per in PER_PAGE_CHOICES
+    explicit = per in choices and len(choices) > 1
     if not explicit:
         per = _int(request.cookies.get(COOKIE_PREFIX + key))
-    if per not in PER_PAGE_CHOICES:
-        per = DEFAULT_PER_PAGE
+    if per not in choices:
+        per = default if default in choices else choices[0]
     page = _int(qp.get(f"{prefix}page")) or 1
-    return Pager(key=key, page=max(1, page), per_page=int(per), prefix=prefix, explicit_per=explicit)
+    return Pager(key=key, page=max(1, page), per_page=int(per), prefix=prefix, explicit_per=explicit,
+                 allowed=choices)
 
 
 def remember_per_page(response: Any, pagers: list[Pager], *, secure: bool) -> None:

@@ -17,6 +17,7 @@
 {% if p.total > p.choices[0] or p.page > 1 %}
 <div class="pager-bar">
   <span class="muted small">{{ t("pager.range", first=p.first_item, last=p.last_item, total=p.total) }}</span>
+  {% if p.choices | length > 1 %}
   <form method="get" action="{{ base }}" class="per-page"
         {% if target %}hx-get="{{ base }}" hx-target="{{ target }}" hx-trigger="change"{% endif %}>
     {% for k, v in query.items() if k not in (p.per_param, p.page_param) %}
@@ -29,6 +30,7 @@
     </label>
     <noscript><button type="submit" class="btn btn-small">{{ t("history.search") }}</button></noscript>
   </form>
+  {% endif %}
   {% if p.pages > 1 %}
   <nav class="pages" aria-label="{{ t('pager.pages') }}">
     {% macro link(n, label, cls="") -%}

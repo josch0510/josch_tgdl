@@ -119,3 +119,19 @@ async def test_logs_paginate(web, app, with_password) -> None:  # noqa: F811
     assert 'data-live-url="/partials/logs?' in html and "per=10" in html
     html = (await web.get("/logs", params={"per": 10, "page": 2})).text
     assert "act29" in html and "act39" not in html
+
+
+async def test_dashboard_queue_fixed_ten_per_page(web, app, with_password) -> None:  # noqa: F811
+    from datetime import datetime, timezone
+
+    from tgdl.storage.repo import NewJob
+    for i in range(1, 24):
+        await app.repo.enqueue(NewJob(-1, "c", i, None, f"doc:{i}", "document", f"f{i}", 1,
+                                      datetime(2026, 3, 1, tzinfo=timezone.utc)))
+    await logged_in(web)
+    html = (await web.get("/", params={"q_per": 50})).text      # per-page cannot be changed
+    queue = html.split('id="queue-list"', 1)[1].split('id="live-chats"', 1)[0]
+    assert queue.count("/history/remove/") == 10
+    assert 'name="q_per"' not in queue and "q_page=3" in queue      # pages, but no selector
+    part = (await web.get("/partials/queue", params={"q_page": 3})).text
+    assert part.count("/history/remove/") == 3
