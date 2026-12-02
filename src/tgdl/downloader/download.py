@@ -3,6 +3,7 @@ optionally resume an interrupted .part."""
 
 from __future__ import annotations
 
+import inspect
 import os
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -85,6 +86,7 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
                            resume_from: Path | None = None,
                            keep_part: Callable[[BaseException], bool] | None = None,
                            on_resume: Callable[[int], Any] | None = None,
+                           throttle: Callable[[int], Awaitable[None]] | None = None,
                            ) -> tuple[Path, int]:
     """Download ``message``'s media to ``target`` (or ``target_N`` if taken).
 
@@ -102,6 +104,21 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
         make_dirs(target.parent)
         final = unique_path(target)
         part = final.with_name(final.name + ".part")
+    # Progress is cumulative (incl. the resume offset); the throttle only gets
+    # the bytes actually received in this download.
+    counted = offset or 0
+
+    async def report(done: int, total: int) -> None:
+        nonlocal counted
+        if progress is not None:
+            r = progress(done, total)
+            if inspect.isawaitable(r):
+                await r
+        if done > counted:
+            delta, counted = done - counted, done
+            if throttle is not None:
+                await throttle(delta)
+
     ACTIVE_PARTS.add(part)
     try:
         if on_part is not None:
@@ -113,21 +130,20 @@ async def download_to_file(client: Any, message: Any, target: Path, *,
                 fh.seek(offset)
                 fh.truncate()
                 done = offset
-                if progress is not None:
-                    progress(done, expected_size or 0)
+                await report(done, expected_size or 0)
                 async for chunk in client.iter_download(
                         message.document, offset=offset, request_size=RESUME_ALIGN,
                         file_size=expected_size):
                     fh.write(chunk)
                     done += len(chunk)
-                    if progress is not None:
-                        progress(done, expected_size or 0)
+                    await report(done, expected_size or 0)
                 fh.flush()
                 os.fsync(fh.fileno())
         else:
             # "x": never overwrite an existing file; created with FILE_MODE
             with open(part, "xb", opener=_open_private) as fh:
-                await client.download_media(message, file=fh, progress_callback=progress)
+                # Telethon awaits an async progress callback after every chunk
+                await client.download_media(message, file=fh, progress_callback=report)
                 fh.flush()
                 os.fsync(fh.fileno())
         size = part.stat().st_size

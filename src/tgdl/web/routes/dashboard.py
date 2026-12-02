@@ -49,6 +49,8 @@ async def dashboard_data(app: "App", pager: Pager) -> dict[str, Any]:
         "pool": pool,
         # combined throughput of all running downloads (bytes/s)
         "total_speed": sum(a["speed"] or 0 for a in pool["active"]),
+        "limit_total": app.settings.get("download_limit_total"),
+        "limit_per": app.settings.get("download_limit_per"),
         "per_chat": await app.repo.per_chat_stats(
             today_start, limit=pager.per_page,
             offset=pager.set_total(await app.repo.count_download_chats()).offset),

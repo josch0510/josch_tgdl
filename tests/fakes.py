@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -41,7 +42,9 @@ class FakeClient:
             raise self.fail_with
         file.write(self.payload[len(self.payload) // 2:])
         if progress_callback:
-            progress_callback(len(self.payload), len(self.payload))
+            r = progress_callback(len(self.payload), len(self.payload))
+            if inspect.isawaitable(r):
+                await r
         return file
 
 
@@ -148,7 +151,9 @@ class FakeTelegram:
             half = len(self.payload) // 2
             file.write(self.payload[:half])
             if progress_callback:
-                progress_callback(half, len(self.payload))
+                r = progress_callback(half, len(self.payload))
+                if inspect.isawaitable(r):
+                    await r
             late = self.fail_after_half.get(message.id)
             if late:
                 file.flush()
@@ -158,7 +163,9 @@ class FakeTelegram:
                 await asyncio.sleep(self.delay)
             file.write(self.payload[half:])
             if progress_callback:
-                progress_callback(len(self.payload), len(self.payload))
+                r = progress_callback(len(self.payload), len(self.payload))
+                if inspect.isawaitable(r):
+                    await r
             self.downloads.append(message.id)
             return file
         finally:

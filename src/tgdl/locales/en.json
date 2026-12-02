@@ -401,5 +401,13 @@
   "flash.job_not_queued": "That file is no longer in the queue.",
   "dash.queue_title": "Queued",
   "dash.queue_waiting": "{n} file(s) waiting",
-  "dash.queue_empty": "No files waiting."
+  "dash.queue_empty": "No files waiting.",
+  "settings.field_download_limit_total": "Total download limit (MB/s)",
+  "settings.field_download_limit_per": "Per-download limit (MB/s)",
+  "settings.unlimited": "unlimited",
+  "settings.rate_hint": "Empty or 0 = unlimited; decimals allowed (0.5 = 512 KB/s). The total limit is shared by all running downloads; both limits apply together. Changes apply immediately, also to running downloads.",
+  "settings.rate_range": "Must be between 0 and 10000 MB/s.",
+  "dash.rate_limits": "Speed limit:",
+  "dash.limit_total": "total",
+  "dash.limit_per": "per file"
 }

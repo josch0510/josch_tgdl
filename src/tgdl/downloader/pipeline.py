@@ -94,7 +94,8 @@ class Pipeline:
             await self.repo.set_part_path(job["id"], None)
 
     async def execute(self, client: Any, job: dict[str, Any], message: Any, *,
-                      progress: ProgressCallback | None = None) -> Path | None:
+                      progress: ProgressCallback | None = None,
+                      throttle: Any = None) -> Path | None:
         """Download one job that the caller already marked ``running``.
 
         ``message`` must be freshly fetched (valid file_reference). Returns the
@@ -140,7 +141,7 @@ class Pipeline:
         final, size = await download_to_file(client, message, target, expected_size=expected,
                                              progress=progress, on_part=remember_part,
                                              resume_from=resume_from, keep_part=keep_part,
-                                             on_resume=on_resume)
+                                             on_resume=on_resume, throttle=throttle)
         try:
             await self.repo.record_download(job, category=category, file_name=final.name,
                                             file_size=size, saved_path=str(final))

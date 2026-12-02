@@ -15,6 +15,13 @@
       <input type="number" name="concurrency" value="{{ v.concurrency }}" min="{{ min_c }}" max="{{ max_c }}" required>
       <span class="hint">{{ t("settings.concurrency_hint") }}</span>
     </label>
+    <div class="grid2">
+      <label>{{ t("settings.field_download_limit_total") }}
+        <input type="number" name="download_limit_total" value="{{ v.download_limit_total }}" min="0" max="10000" step="any" placeholder="{{ t('settings.unlimited') }}"></label>
+      <label>{{ t("settings.field_download_limit_per") }}
+        <input type="number" name="download_limit_per" value="{{ v.download_limit_per }}" min="0" max="10000" step="any" placeholder="{{ t('settings.unlimited') }}"></label>
+    </div>
+    <span class="hint">{{ t("settings.rate_hint") }}</span>
     <label>{{ t("settings.field_default_direction") }}
       <select name="default_direction">
         {% for d in ("all", "incoming") %}<option value="{{ d }}" {% if v.default_direction == d %}selected{% endif %}>{{ t("direction." ~ d) }}</option>{% endfor %}

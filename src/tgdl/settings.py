@@ -23,6 +23,7 @@ log = logging.getLogger("tgdl.settings")
 
 MIN_CONCURRENCY = 1
 MAX_CONCURRENCY = 10
+MAX_RATE_LIMIT = 10_000 * 1024 * 1024   # 10000 MB/s
 
 Listener = Callable[[dict[str, Any]], Awaitable[None] | None]
 
@@ -47,6 +48,8 @@ def defaults(cfg: AppConfig) -> dict[str, Any]:
         "language": "zh-TW",
         "resume_downloads": True,
         "default_direction": "all",
+        "download_limit_total": 0,      # bytes/s for all downloads together, 0 = unlimited
+        "download_limit_per": 0,        # bytes/s per file, 0 = unlimited
         # forwarding (own account: be gentle to avoid spam limits)
         "forward_min_interval": 5,      # seconds between two forwards
         "forward_hourly_limit": 60,     # forwards per rolling hour
@@ -92,6 +95,11 @@ def validate_setting(cfg: AppConfig, key: str, value: Any) -> Any:
             if str(value).lower() in ("0", "false", "off", "no", ""):
                 return False
             raise SettingsError(key, "settings.invalid")
+        if key in ("download_limit_total", "download_limit_per"):
+            n = int(value)
+            if not 0 <= n <= MAX_RATE_LIMIT:
+                raise SettingsError(key, "settings.rate_range")
+            return n
         if key in ("forward_min_interval", "forward_hourly_limit"):
             n = int(value)
             lo, hi = (1, 300) if key == "forward_min_interval" else (1, 1000)

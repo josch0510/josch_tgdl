@@ -13,7 +13,16 @@
 </section>
 
 <section class="card">
-  <h2>{{ t("dash.active") }}</h2>
+  <div class="card-head">
+    <h2>{{ t("dash.active") }}</h2>
+    {% if d.limit_total or d.limit_per %}
+    <span class="muted small">{{ t("dash.rate_limits") }}
+      {%- if d.limit_total %} {{ t("dash.limit_total") }} {{ d.limit_total | size }}/s{% endif %}
+      {%- if d.limit_total and d.limit_per %} ·{% endif %}
+      {%- if d.limit_per %} {{ t("dash.limit_per") }} {{ d.limit_per | size }}/s{% endif %}
+      <a href="/settings">{{ t("nav.settings") }}</a></span>
+    {% endif %}
+  </div>
   {% set paused = d.pool.flood.active %}
   {% if d.pool.active %}
   <table class="table">

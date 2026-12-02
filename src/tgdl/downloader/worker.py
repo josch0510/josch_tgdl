@@ -4,6 +4,7 @@ pausing, retry with exponential backoff, graceful shutdown."""
 from __future__ import annotations
 
 import asyncio
+import collections
 import logging
 import time
 from dataclasses import asdict, dataclass, field
@@ -22,6 +23,7 @@ from ..storage.repo import Repository
 from .download import SizeMismatch
 from .flood import FLOOD_ERRORS, FloodGate
 from .pipeline import MediaGone, Pipeline
+from .ratelimit import RateLimiter, chain
 from .queue import JobQueue
 
 log = logging.getLogger("tgdl.worker")
@@ -29,6 +31,7 @@ log = logging.getLogger("tgdl.worker")
 MAX_RETRIES = 3          # retries after the first attempt
 BACKOFF_BASE = 5.0       # seconds: 5, 10, 20
 PROGRESS_INTERVAL = 0.5  # seconds between progress events per download
+SPEED_WINDOW = 3.0       # seconds the displayed speed is averaged over
 
 TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     ConnectionError, TimeoutError, asyncio.TimeoutError, TimedOutError, ServerError,
@@ -105,6 +108,8 @@ class WorkerPool:
         self.fetcher = MessageFetcher(client)
         self.active: dict[int, ActiveDownload] = {}
         self._job_tasks: dict[int, asyncio.Task[None]] = {}
+        # total limit shared by all downloads; per-file limiters are made per job
+        self.total_limiter = RateLimiter(lambda: settings.get("download_limit_total"))
         self._cancel_requests: set[int] = set()
         self._tasks: dict[int, asyncio.Task[None]] = {}
         self._retire: set[int] = set()
@@ -218,16 +223,24 @@ class WorkerPool:
             self._retire.discard(wid)
 
     def _progress_cb(self, ad: ActiveDownload) -> Any:
+        samples: collections.deque[tuple[float, int]] = collections.deque()
+
         def cb(done: int, total: int) -> None:
             now = time.monotonic()
             ad.done = done
             if total:
                 ad.total = total
-            dt = now - ad._last_t
-            if dt >= PROGRESS_INTERVAL:
-                inst = (done - ad._last_done) / dt
-                ad.speed = inst if ad.speed == 0 else ad.speed * 0.7 + inst * 0.3
-                ad._last_t, ad._last_done = now, done
+            # Speed = bytes over the last SPEED_WINDOW seconds. Throttled
+            # downloads arrive in bursts (chunk, pause, chunk), so short
+            # instantaneous samples would swing far above the real rate.
+            if not samples:
+                samples.append((ad._last_t, ad._last_done))
+            samples.append((now, done))
+            while len(samples) > 2 and now - samples[1][0] >= SPEED_WINDOW:
+                samples.popleft()
+            t0, d0 = samples[0]
+            if now - t0 >= PROGRESS_INTERVAL:
+                ad.speed = max(0.0, (done - d0) / (now - t0))
             if now - ad._last_pub >= PROGRESS_INTERVAL or done == ad.total:
                 ad._last_pub = now
                 self.bus.publish("progress", **ad.public())
@@ -243,8 +256,10 @@ class WorkerPool:
         outcome = "failed"
         try:
             message = await self.fetcher.get(chat_id, msg_id)
+            per_file = RateLimiter(lambda: self.settings.get("download_limit_per"))
             path = await self.pipeline.execute(self.client, job, message,
-                                               progress=self._progress_cb(ad))
+                                               progress=self._progress_cb(ad),
+                                               throttle=chain(per_file, self.total_limiter))
             outcome = "done" if path else "skipped"
         except FLOOD_ERRORS as exc:
             outcome = "requeued"

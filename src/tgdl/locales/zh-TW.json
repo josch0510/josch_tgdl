@@ -401,5 +401,13 @@
   "flash.job_not_queued": "該檔案已不在佇列中。",
   "dash.queue_title": "佇列中",
   "dash.queue_waiting": "{n} 個檔案等待中",
-  "dash.queue_empty": "沒有等待中的檔案。"
+  "dash.queue_empty": "沒有等待中的檔案。",
+  "settings.field_download_limit_total": "總下載速率上限（MB/s）",
+  "settings.field_download_limit_per": "單一下載速率上限（MB/s）",
+  "settings.unlimited": "不限制",
+  "settings.rate_hint": "留空或 0 = 不限制；可輸入小數（0.5 = 512 KB/s）。總上限由所有同時進行的下載共用，兩個上限同時生效。修改後立即套用，包括正在進行的下載。",
+  "settings.rate_range": "必須介於 0 到 10000 MB/s。",
+  "dash.rate_limits": "速率限制：",
+  "dash.limit_total": "總計",
+  "dash.limit_per": "單檔"
 }

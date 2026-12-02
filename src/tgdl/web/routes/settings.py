@@ -32,6 +32,8 @@ def _form_values(settings: dict[str, Any]) -> dict[str, Any]:
         "language": settings["language"],
         "resume_downloads": settings["resume_downloads"],
         "default_direction": settings["default_direction"],
+        "download_limit_total": _mb(settings["download_limit_total"]),
+        "download_limit_per": _mb(settings["download_limit_per"]),
         "forward_min_interval": settings["forward_min_interval"],
         "forward_hourly_limit": settings["forward_hourly_limit"],
         "kinds": dict(cm["kinds"]),
@@ -47,6 +49,27 @@ def _ctx(request: Request, values: dict[str, Any],
             "categories": CATEGORIES, "timezones": _TIMEZONES, "languages": SUPPORTED,
             "allowed_dirs": app.cfg.allowed_base_dirs, "min_c": MIN_CONCURRENCY,
             "max_c": MAX_CONCURRENCY}
+
+
+MB = 1024 * 1024
+
+
+def _mb(value: int) -> str:
+    """bytes/s -> MB/s for the form ("" = unlimited)."""
+    return "" if not value else f"{value / MB:g}"
+
+
+def _bytes_per_s(key: str, raw: str) -> int:
+    """MB/s from the form (decimals ok; empty or 0 = unlimited) -> bytes/s."""
+    if not raw:
+        return 0
+    try:
+        mb = float(raw)
+    except ValueError as exc:
+        raise SettingsError(key, "settings.rate_range") from exc
+    if not 0 <= mb <= 10_000 or mb != mb:
+        raise SettingsError(key, "settings.rate_range")
+    return int(round(mb * MB))
 
 
 def _parse_mime(text: str) -> dict[str, str]:
@@ -81,6 +104,8 @@ async def settings_save(request: Request, _s: Session = Depends(require_csrf)) -
         "language": str(form.get("language", "")),
         "resume_downloads": form.get("resume_downloads") == "1",
         "default_direction": str(form.get("default_direction", "all")),
+        "download_limit_total": str(form.get("download_limit_total", "")).strip(),
+        "download_limit_per": str(form.get("download_limit_per", "")).strip(),
         "forward_min_interval": str(form.get("forward_min_interval", "5")).strip(),
         "forward_hourly_limit": str(form.get("forward_hourly_limit", "60")).strip(),
         "kinds": {k: str(form.get(f"kind_{k}", "")) for k in KIND_OPTIONS},
@@ -104,6 +129,8 @@ async def settings_save(request: Request, _s: Session = Depends(require_csrf)) -
             "language": values["language"],
             "resume_downloads": values["resume_downloads"],
             "default_direction": values["default_direction"],
+            "download_limit_total": _bytes_per_s("download_limit_total", values["download_limit_total"]),
+            "download_limit_per": _bytes_per_s("download_limit_per", values["download_limit_per"]),
             "forward_min_interval": values["forward_min_interval"],
             "forward_hourly_limit": values["forward_hourly_limit"],
             "category_map": category_map,

@@ -186,6 +186,9 @@ stored only after the rename.
   queued twice.
 - **Dedup**: skipped if the message *or* the same Telegram file (photo/document
   id) was already downloaded, in any chat.
+- **Speed limits** (Settings): a total limit shared by all running downloads and
+  a per-download limit, in MB/s (empty / 0 = unlimited). Both apply together and
+  changes take effect immediately, also for running downloads.
 - **FloodWait**: all downloads pause for the time Telegram requests (chat-list
   and history scans pause separately); downloads already running finish first.
 - **Errors**: network/server errors retry after 5 s, 10 s, 20 s; then the job is
@@ -306,6 +309,7 @@ Layout of `src/tgdl/`: `core/` (sanitizing, paths, categories, filters),
 - 同時監控多個對話，可個別啟用或停用，並可個別設定媒體類型、目錄、檔名前綴、檔案大小與檔名關鍵字過濾
 - 依日期範圍回補歷史訊息
 - 同時下載數可設 1 到 10，執行中即可調整；網頁上即時顯示進度
+- **下載速率限制**（設定頁）：總上限由所有同時進行的下載共用，另可設定單一下載上限，單位 MB/s（留空或 0 = 不限制）；兩者同時生效，修改後立即套用，包括正在進行的下載
 - 遇到 FloodWait 時，網頁會顯示倒數；錯誤會自動重試
 - 依訊息與檔案去重，同一個檔案被轉發到多個對話時只會存一份
 - 下載紀錄可搜尋、篩選，可重試失敗的下載，也可重新下載磁碟上已被刪除的檔案
@@ -394,7 +398,7 @@ ssh -N -L 8080:127.0.0.1:8080 您的帳號@debian主機
 | 對話監控 | 搜尋已加入的對話並加入監控；啟用、停用、移除；每個對話的個別設定；依日期範圍回補歷史訊息 |
 | 下載紀錄 | 「已下載」：依對話、分類、日期、檔名搜尋，可重新下載磁碟上遺失的檔案。「失敗」：可重試或移除（單筆或全部） |
 | 日誌 | 檢視 `tgdl.log` 或 `audit.log` 的最新內容，可依等級和文字篩選，並可即時更新 |
-| 設定 | 預設目錄、同時下載數、媒體類型、路徑模板、前綴、時區、分類對應、預設語言 |
+| 設定 | 預設目錄、同時下載數、下載速率上限（總計與單一下載，MB/s）、媒體類型、路徑模板、前綴、時區、分類對應、預設語言 |
 
 所有設定都存在 SQLite 中，修改後立即生效，不需要重新啟動。
 
